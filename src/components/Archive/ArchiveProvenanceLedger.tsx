@@ -239,38 +239,57 @@ export const ArchiveProvenanceLedger: React.FC<ArchiveProvenanceLedgerProps> = (
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-sans text-slate-800">
-              {filteredEntries.map((entry) => (
-                <tr key={entry.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                    {entry.id}
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="font-bold text-slate-900">{entry.title}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">{entry.notes}</div>
-                  </td>
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded font-mono font-semibold text-slate-800 text-[10px]">
-                      {entry.stratum}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
-                    {entry.level}
-                  </td>
-                  <td className="py-3 px-4 whitespace-nowrap text-[11px] text-slate-600">
-                    <div>{entry.vault || "Charter Repository"}</div>
-                    <div className="text-[10px] text-slate-400">{entry.domain}</div>
-                  </td>
-                  <td className="py-3 px-4 font-mono text-[10px] text-slate-500 whitespace-nowrap">
-                    {entry.sha256Hash.slice(0, 16)}...
-                  </td>
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <span className="inline-flex items-center space-x-1 px-2 py-0.5 bg-slate-100 text-slate-800 border border-slate-200 rounded text-[10px] font-semibold">
-                      <Lock className="w-3 h-3 text-slate-600" />
-                      <span>Verified</span>
-                    </span>
+              {filteredEntries.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-slate-500 text-xs">
+                    <div className="flex flex-col items-center justify-center space-y-2">
+                      <FolderLock className="w-8 h-8 text-slate-400 stroke-1" />
+                      <p className="font-semibold text-slate-700 text-sm">No Ledger Records Present</p>
+                      <p className="text-slate-500 text-xs max-w-md">
+                        The 6-Vault Provenance Ledger contains no entries. Ingest documents via the Document Ingestion Engine or create/commit authority entities to generate immutable hash records.
+                      </p>
+                      <button
+                        onClick={() => setShowIngestModal(true)}
+                        className="mt-2 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold cursor-pointer"
+                      >
+                        Ingest First Record
+                      </button>
+                    </div>
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredEntries.map((entry) => (
+                  <tr key={entry.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
+                      {entry.id}
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-bold text-slate-900">{entry.title}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">{entry.notes}</div>
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded font-mono font-semibold text-slate-800 text-[10px]">
+                        {entry.stratum}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
+                      {entry.level}
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap text-[11px] text-slate-600">
+                      <div>{entry.vault || "Charter Repository"}</div>
+                      <div className="text-[10px] text-slate-400">{entry.domain}</div>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-[10px] text-slate-500 whitespace-nowrap">
+                      {entry.sha256Hash.slice(0, 16)}...
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 bg-slate-100 text-slate-800 border border-slate-200 rounded text-[10px] font-medium font-mono">
+                        <span>{entry.actionStatus || (entry.verified ? "Verified" : "Recorded")}</span>
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

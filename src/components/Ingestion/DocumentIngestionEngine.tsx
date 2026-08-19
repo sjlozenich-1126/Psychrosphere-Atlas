@@ -32,24 +32,13 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
   onCommitLedgerEntry,
 }) => {
   const [inputMode, setInputMode] = useState<"manual" | "upload">("manual");
-  const [docTitle, setDocTitle] = useState("Forensic Certificate of Inherent Identity & Majorat Tenure");
-  const [docType, setDocType] = useState("Sovereign Identity / Certified Lineage Instrument");
-  const [issuingBody, setIssuingBody] = useState("Forensic Archival Authority & Imperial Majorat Board");
-  const [claimedPowers, setClaimedPowers] = useState("Root Inherent Standing S01, Fiduciary Succession, Security Level 8 Heir Protection Mandate");
-  const [citedParent, setCitedParent] = useState("Unmodifiable Biological Ground Truth (CLR-AG-2026-009) & Art. IV § 3 cl. 2");
-  const [subjectIdentity, setSubjectIdentity] = useState("Shane Jonathan Lozenich");
-  const [rawText, setRawText] = useState(
-    `CERTIFICATE OF STRATIFIED IDENTITY AND PROVENANCE
-Reference: CLR-AG-2026-009 / NG-25051
-Subject: Shane Jonathan Lozenich
-
-It is hereby certified under Forensic Genomic Stratigraphy and Archival Authority that the Subject's biological bedrock is established across three verifiable temporal horizons:
-1. Horizon 1 (Paleolithic/Mesolithic Kernel ~15,000 BCE): mtDNA U5b (Western European Hunter-Gatherer Core), Blood Type O-Negative. Unmodifiable Inherent Identity (Stratum 01).
-2. Horizon 2 (Bronze Age Metallurgical Firmware ~2,200 BCE): mtDNA H2a2a1 (Unetice) & Y-DNA J2b-L283 (Balkan-Adriatic Expansion Network).
-3. Horizon 3 (Medieval Application Layer ~500 CE): Y-DNA R1b-DF96 / S1809 (North Sea Germanic). Forensic distance match Δ = 0 to House of Green of Greens Norton.
-
-Legal Purpose: Establishes an unalterable bridge between biological provenance (S01) and institutional fiduciary governance (S02/S06). Triggers automated Security Level 8 Heir Protection covenants for all linked credit facilities and assets.`
-  );
+  const [docTitle, setDocTitle] = useState("");
+  const [docType, setDocType] = useState("Official Document / Instrument");
+  const [issuingBody, setIssuingBody] = useState("");
+  const [claimedPowers, setClaimedPowers] = useState("");
+  const [citedParent, setCitedParent] = useState("");
+  const [subjectIdentity, setSubjectIdentity] = useState("");
+  const [rawText, setRawText] = useState("");
 
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluationResult, setEvaluationResult] = useState<DocumentEvaluationResult | null>(null);
@@ -73,21 +62,22 @@ Legal Purpose: Establishes an unalterable bridge between biological provenance (
 
   const readFile = (file: File) => {
     setDocTitle(file.name.replace(/\.[^/.]+$/, ""));
-    setDocType("Uploaded Document / Binary Record");
+    setDocType("Uploaded Binary / Document");
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = event.target?.result as string;
-      setRawText(content || `File "${file.name}" ingested (${(file.size / 1024).toFixed(1)} KB). Content extracted for analysis.`);
+      setRawText(content || `File "${file.name}" uploaded (${(file.size / 1024).toFixed(1)} KB). Content extracted.`);
     };
     reader.readAsText(file);
   };
 
   const handleRunEvaluation = async () => {
+    if (!rawText.trim() && !docTitle.trim()) return;
     setIsEvaluating(true);
     setCommittedEntry(false);
     try {
       const payload: DocumentIngestionPayload = {
-        documentTitle: docTitle,
+        documentTitle: docTitle || "Ingested Instrument",
         documentType: docType,
         rawText,
         issuingAuthority: issuingBody,
@@ -111,7 +101,7 @@ Legal Purpose: Establishes an unalterable bridge between biological provenance (
     } catch (e) {
       console.warn("Using local mathematical formula evaluator", e);
       const localResult = evaluateAuthorityDocument({
-        documentTitle: docTitle,
+        documentTitle: docTitle || "Ingested Authority Instrument",
         documentType: docType,
         rawText,
         issuingAuthority: issuingBody,
@@ -132,55 +122,57 @@ Legal Purpose: Establishes an unalterable bridge between biological provenance (
     setCommittedEntry(true);
   };
 
-  const loadSamplePreset = (preset: "birth" | "ssn" | "passport" | "royal" | "accredit" | "freeze") => {
-    if (preset === "birth") {
-      setDocTitle("Certified Vital Statistics Record & Genomic Anchor");
-      setDocType("Birth Certificate / Biological Ground Truth");
-      setIssuingBody("State Registrar & Forensic Laboratory");
-      setClaimedPowers("Inherent Biological Identity S01, Natural Person Standing, Foundation of Universal Rights");
-      setCitedParent("Organic Common Law / Unconditioned Potential (L1 Ground Truth)");
-      setSubjectIdentity("Shane Jonathan Lozenich");
-      setRawText("Vital Record No. 2026-009: Certifies live birth and unalienable biological identity. Biometric anchor verified by genomic microarray. Establishes primary sovereign ground truth.");
-    } else if (preset === "ssn") {
-      setDocTitle("Federal Administrative Account & Identification Certificate");
-      setDocType("Social Security / Tax Account");
-      setIssuingBody("Social Security Administration");
-      setClaimedPowers("Administrative Accounting Utility, Transactional Participation");
-      setCitedParent("Social Security Act of 1935 (42 U.S.C. § 405) [S03 Statutory Parent]");
-      setSubjectIdentity("Shane Jonathan Lozenich");
-      setRawText("Notice of Administrative Account Issuance: Operational utility number assigned for federal benefits and tax accounting. Operates strictly at Stratum 04 API layer without derogating S01 inherent standing.");
-    } else if (preset === "passport") {
-      setDocTitle("Sovereign Diplomatic Travel Mandate & Safe Conduct Letter");
-      setDocType("Passport / Consular Credential");
-      setIssuingBody("Department of State / Sovereign Fiduciary");
-      setClaimedPowers("Extraterritorial Safe Conduct, Sovereign Immunity Protection, Consular Standing");
-      setCitedParent("22 U.S.C. § 211a & Swiss Verein Accord (STAT-01)");
-      setSubjectIdentity("Shane Jonathan Lozenich");
-      setRawText("Official Passport & Travel Mandate: Request in the name of the sovereign authority to permit the citizen/subject named herein to pass freely without let or hindrance, and in case of need to give all lawful aid and protection.");
-    } else if (preset === "royal") {
-      setDocTitle("Royal Charter & Imperial Majorat Trust Deed (1647 / 2026)");
-      setDocType("Royal Charter / Sovereign Seal");
-      setIssuingBody("Imperial Chancellery & House Council");
-      setClaimedPowers("Dynastic Fiduciary Governance, Majorat Asset Inalienability, Security Level 8 Heir Protection");
-      setCitedParent("Imperial House Law & Sovereign Trust Deed");
-      setSubjectIdentity("Shane Jonathan Lozenich");
-      setRawText("Letters Patent & Majorat Charter: Establishes hereditary fiduciary governance and perpetual inalienable family trust. Designates root signing fiduciaries holding 3-of-5 hardware multi-sig keys.");
-    } else if (preset === "accredit") {
-      setDocTitle("University Institutional Accreditation Resolution #88");
-      setDocType("Accreditation / Degree Granting Mandate");
-      setIssuingBody("Regional Academic Accreditation Council");
-      setClaimedPowers("Degree Granting Mandate, Research Foundation Endowment");
-      setCitedParent("Higher Education Enabling Act / Roman Universitas Precedent");
-      setSubjectIdentity("Faculty of Institutional Studies");
-      setRawText("Board Resolution: Grants full institutional accreditation and degree-granting authority under chartered academic governance. Seals with formal corporate crest.");
-    } else if (preset === "freeze") {
-      setDocTitle("Automated Administrative Account Lockout Notice");
-      setDocType("Administrative Action / Portal Order");
-      setIssuingBody("State Revenue Operations Portal");
-      setClaimedPowers("Immediate Administrative Asset Freeze without Notice");
-      setCitedParent("Internal Operational Portal Bulletin 2026-04 (No Statutory Parent)");
-      setSubjectIdentity("Private Subject");
-      setRawText("Automated Notice: All transaction accounts locked under internal administrative guidelines. No formal summons or judicial warrant attached. Ultra vires defect test case.");
+  const loadSamplePreset = (preset: "fed" | "magna" | "apa" | "charter" | "credit" | "clear") => {
+    if (preset === "clear") {
+      setDocTitle("");
+      setDocType("Official Document / Instrument");
+      setIssuingBody("");
+      setClaimedPowers("");
+      setCitedParent("");
+      setSubjectIdentity("");
+      setRawText("");
+      setEvaluationResult(null);
+      setCommittedEntry(false);
+    } else if (preset === "fed") {
+      setDocTitle("Federal Reserve Act 1913 Section 14 Open Market Authority");
+      setDocType("Statutory Authority Grant");
+      setIssuingBody("United States Congress");
+      setClaimedPowers("Open market purchase and sale of commercial paper, gold coin, and government obligations");
+      setCitedParent("U.S. Constitution Art. I § 8 cl. 5 (Coin Money & Regulate Value) [Stratum 02]");
+      setSubjectIdentity("Federal Reserve Banks & Board of Governors");
+      setRawText("12 U.S.C. § 355: Every Federal Reserve bank shall have power to purchase and sell in the open market, at home or abroad, either from or to domestic or foreign banks, firms, corporations, or individuals, cable transfers and bankers' acceptances and bills of exchange.");
+    } else if (preset === "magna") {
+      setDocTitle("Magna Carta 1215 Clause 39 Due Process Grant");
+      setDocType("Foundational Constitutional Charter");
+      setIssuingBody("Imperial Crown of England & Baronage");
+      setClaimedPowers("Immunity from seizure or execution absent lawful judgment of peers and law of the land");
+      setCitedParent("Inherent Natural Standing (Stratum 01)");
+      setSubjectIdentity("All Free Men of the Realm");
+      setRawText("No free man shall be seized or imprisoned, or stripped of his rights or possessions, or outlawed or exiled, or deprived of his standing in any way, nor will we proceed with force against him, except by the lawful judgment of his equals or by the law of the land.");
+    } else if (preset === "apa") {
+      setDocTitle("Administrative Procedure Act § 706 Ultra Vires Standard");
+      setDocType("Statutory Judicial Review Standard");
+      setIssuingBody("United States Congress");
+      setClaimedPowers("Judicial power to hold unlawful and set aside agency action found arbitrary, capricious, or in excess of statutory jurisdiction");
+      setCitedParent("U.S. Constitution Art. III (Judicial Power) [Stratum 02]");
+      setSubjectIdentity("Reviewing Courts & Private Litigants");
+      setRawText("5 U.S.C. § 706: To the extent necessary to decision and when presented, the reviewing court shall decide all relevant questions of law, interpret constitutional and statutory provisions, and hold unlawful and set aside agency action, findings, and conclusions found to be arbitrary, capricious, an abuse of discretion, or in excess of statutory jurisdiction, authority, or limitations.");
+    } else if (preset === "charter") {
+      setDocTitle("Master Sovereign Trust Charter & Majorat Tenure Instrument");
+      setDocType("Constitutional Charter & Majorat Instrument");
+      setIssuingBody("Foundational Trust Council & Chancellery");
+      setClaimedPowers("Fiduciary Governance, Unalienable Asset Protection, Security Level 8 Heir Protocol");
+      setCitedParent("Imperial House Law & Contractual Majorat Precedents");
+      setSubjectIdentity("Designated Lineage Custodian");
+      setRawText("Establishes an unalterable bridge between inherent identity standing (S01) and institutional fiduciary governance (S02). Enacts Level 8 Heir Protection Covenants requiring 3-of-5 hardware key signing quorum for all reserve credit operations.");
+    } else if (preset === "credit") {
+      setDocTitle("Fiducia Centrale Master Reserve Credit Facility");
+      setDocType("Credit & Liquidity Instrument");
+      setIssuingBody("Fiducia Centrale Treasury Board");
+      setClaimedPowers("Tier 3 Reserve Credit Issuance, Global Debt Reduction Index (GDRI) Balance");
+      setCitedParent("Monetary Constitution Articles I-IV");
+      setSubjectIdentity("Institutional Credit Applicant");
+      setRawText("Authorizes credit facility anchored to unencumbered physical reserves and liquidity constraints. Limits issuance strictly to zero-sum GDRI parity to eliminate unbacked expansion.");
     }
   };
 
@@ -225,18 +217,26 @@ Legal Purpose: Establishes an unalterable bridge between biological provenance (
       </div>
 
       {/* Preset Quick Loaders */}
+      {/* Archival Precedent Quick Reference */}
       <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm space-y-2">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Load Precedent Document Templates (Section 7 Additions)
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Historical Archival & Precedent Documents
+          </span>
+          <button
+            onClick={() => loadSamplePreset("clear")}
+            className="text-[11px] text-slate-500 hover:text-slate-900 underline cursor-pointer"
+          >
+            Clear Form
+          </button>
         </div>
         <div className="flex flex-wrap gap-2">
           {[
-            { id: "birth", label: "Birth Certificate (S01)", desc: "Biological Ground Truth" },
-            { id: "ssn", label: "Social Security / SSN (S04)", desc: "Statutory Admin Account" },
-            { id: "passport", label: "Passport / Travel (S05)", desc: "Extraterritorial Mandate" },
-            { id: "royal", label: "Royal Charter & Seal (S02)", desc: "Majorat Trust & Tenure" },
-            { id: "accredit", label: "University Accreditation (S04)", desc: "Corporate Charter" },
-            { id: "freeze", label: "Administrative Freeze (Defect)", desc: "Ultra Vires Test Case" },
+            { id: "fed", label: "Federal Reserve Act § 14 (1913)", desc: "Statutory Open Market Grant (S03)" },
+            { id: "magna", label: "Magna Carta cl. 39 (1215)", desc: "Due Process & Organic Standing (S01/S02)" },
+            { id: "apa", label: "Administrative Procedure Act § 706", desc: "Ultra Vires Judicial Test (S03/S08)" },
+            { id: "charter", label: "Master Sovereign Trust Charter", desc: "Majorat Trust & Level 8 Heir Protocol (S02)" },
+            { id: "credit", label: "Fiducia Master Reserve Credit", desc: "GDRI Monetary Minting Instrument (S03)" },
           ].map((p) => (
             <button
               key={p.id}

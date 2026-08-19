@@ -5,7 +5,11 @@ import {
   AuthorityTargetType,
   CoreVaultType,
 } from "../../types";
-import { INITIAL_SYSTEM_ENTITIES, evaluateAuthorityDocument } from "../../utils/authorityFormula";
+import {
+  INITIAL_SYSTEM_ENTITIES,
+  HISTORICAL_STRUCTURE_TEMPLATES,
+  evaluateAuthorityDocument,
+} from "../../utils/authorityFormula";
 import {
   SlidersHorizontal,
   Plus,
@@ -25,12 +29,15 @@ import {
   Lock,
   ChevronRight,
   Trash2,
+  FolderLock,
 } from "lucide-react";
 
 export const SystemLifecycleEngine: React.FC = () => {
   const [entities, setEntities] = useState<SystemLifecycleEntity[]>(INITIAL_SYSTEM_ENTITIES);
-  const [selectedEntity, setSelectedEntity] = useState<SystemLifecycleEntity>(INITIAL_SYSTEM_ENTITIES[0]);
-  const [activeVerb, setActiveVerb] = useState<SystemActionVerb>("Appoint / Determine");
+  const [selectedEntity, setSelectedEntity] = useState<SystemLifecycleEntity | null>(
+    INITIAL_SYSTEM_ENTITIES[0] || null
+  );
+  const [activeVerb, setActiveVerb] = useState<SystemActionVerb>("Create");
   const [searchTerm, setSearchTerm] = useState("");
   const [targetTypeFilter, setTargetTypeFilter] = useState<string>("ALL");
 
@@ -98,7 +105,7 @@ export const SystemLifecycleEngine: React.FC = () => {
       setSelectedEntity(newEntity);
       setFormTitle("");
       setFormDetails("");
-    } else if (activeVerb === "Approve / Deny") {
+    } else if (selectedEntity && activeVerb === "Approve / Deny") {
       const isUltraVires = selectedEntity.parentGrant.toLowerCase().includes("none") || selectedEntity.parentGrant.toLowerCase().includes("informal");
       const updatedStatus = isUltraVires ? "DENIED" : "APPROVED";
       const updatedEntity: SystemLifecycleEntity = {
@@ -111,7 +118,7 @@ export const SystemLifecycleEngine: React.FC = () => {
         ],
       };
       updateEntityInList(updatedEntity);
-    } else if (activeVerb === "Revoke") {
+    } else if (selectedEntity && activeVerb === "Revoke") {
       const updatedEntity: SystemLifecycleEntity = {
         ...selectedEntity,
         status: "REVOKED",
@@ -124,7 +131,7 @@ export const SystemLifecycleEngine: React.FC = () => {
         ],
       };
       updateEntityInList(updatedEntity);
-    } else if (activeVerb === "Balance") {
+    } else if (selectedEntity && activeVerb === "Balance") {
       const balancedValue = Math.round(selectedEntity.appointedValue * 0.95);
       const updatedEntity: SystemLifecycleEntity = {
         ...selectedEntity,
@@ -137,7 +144,7 @@ export const SystemLifecycleEngine: React.FC = () => {
         ],
       };
       updateEntityInList(updatedEntity);
-    } else if (activeVerb === "Issue") {
+    } else if (selectedEntity && activeVerb === "Issue") {
       const updatedEntity: SystemLifecycleEntity = {
         ...selectedEntity,
         status: "APPROVED",
@@ -149,7 +156,7 @@ export const SystemLifecycleEngine: React.FC = () => {
         ],
       };
       updateEntityInList(updatedEntity);
-    } else if (activeVerb === "Reorganize") {
+    } else if (selectedEntity && activeVerb === "Reorganize") {
       const updatedEntity: SystemLifecycleEntity = {
         ...selectedEntity,
         nextStep: "Succession tree re-aligned. Enforce Security Level 8 Heir Protection.",
@@ -165,6 +172,11 @@ export const SystemLifecycleEngine: React.FC = () => {
   const updateEntityInList = (updated: SystemLifecycleEntity) => {
     setEntities(entities.map((e) => (e.id === updated.id ? updated : e)));
     setSelectedEntity(updated);
+  };
+
+  const handleLoadHistoricalTemplates = () => {
+    setEntities(HISTORICAL_STRUCTURE_TEMPLATES);
+    setSelectedEntity(HISTORICAL_STRUCTURE_TEMPLATES[0]);
   };
 
   const filteredEntities = entities.filter((e) => {
@@ -266,47 +278,63 @@ export const SystemLifecycleEngine: React.FC = () => {
             </div>
 
             <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-              {filteredEntities.map((ent) => {
-                const isSelected = selectedEntity.id === ent.id;
-                return (
-                  <div
-                    key={ent.id}
-                    onClick={() => setSelectedEntity(ent)}
-                    className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-slate-50 border-slate-900 shadow-sm ring-1 ring-slate-900"
-                        : "bg-white border-slate-200 hover:border-slate-300"
-                    }`}
+              {filteredEntities.length === 0 ? (
+                <div className="p-6 text-center text-slate-500 text-xs border border-dashed border-slate-200 rounded-lg space-y-2">
+                  <FolderLock className="w-6 h-6 text-slate-400 mx-auto stroke-1" />
+                  <p className="font-semibold text-slate-700">Registry Empty</p>
+                  <p className="text-[11px] text-slate-500">
+                    No active authority entities. Use the "Create" operation or load historical reference structures.
+                  </p>
+                  <button
+                    onClick={handleLoadHistoricalTemplates}
+                    className="mt-1 px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-semibold cursor-pointer border border-slate-300"
                   >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-mono text-slate-500 font-semibold">{ent.id}</span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
-                          ent.status === "APPROVED" || ent.status === "ACCEPTED"
-                            ? "bg-slate-100 text-slate-800 border-slate-300"
-                            : ent.status === "REVOKED" || ent.status === "DENIED"
-                            ? "bg-slate-200 text-slate-900 border-slate-400 line-through"
-                            : "bg-slate-50 text-slate-700 border-slate-200"
-                        }`}
-                      >
-                        {ent.status}
-                      </span>
+                    Load Historical Reference Structures
+                  </button>
+                </div>
+              ) : (
+                filteredEntities.map((ent) => {
+                  const isSelected = selectedEntity?.id === ent.id;
+                  return (
+                    <div
+                      key={ent.id}
+                      onClick={() => setSelectedEntity(ent)}
+                      className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
+                        isSelected
+                          ? "bg-slate-50 border-slate-900 shadow-sm ring-1 ring-slate-900"
+                          : "bg-white border-slate-200 hover:border-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-mono text-slate-500 font-semibold">{ent.id}</span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                            ent.status === "APPROVED" || ent.status === "ACCEPTED"
+                              ? "bg-slate-100 text-slate-800 border-slate-300"
+                              : ent.status === "REVOKED" || ent.status === "DENIED"
+                              ? "bg-slate-200 text-slate-900 border-slate-400 line-through"
+                              : "bg-slate-50 text-slate-700 border-slate-200"
+                          }`}
+                        >
+                          {ent.status}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-slate-900">{ent.title}</div>
+                      <div className="flex items-center justify-between mt-2 text-[11px] text-slate-600">
+                        <span>{ent.targetType}</span>
+                        <span className="font-mono font-semibold">
+                          {ent.appointedValue > 0 ? `$${ent.appointedValue.toLocaleString()} FDC` : "Non-Monetary"}
+                        </span>
+                      </div>
+                      <div className="flex items-center space-x-2 mt-2 text-[10px] text-slate-500">
+                        <span className="px-1.5 py-0.5 bg-slate-100 rounded font-mono">{ent.stratum}</span>
+                        <span className="px-1.5 py-0.5 bg-slate-100 rounded font-mono">{ent.level}</span>
+                        <span>{ent.vault}</span>
+                      </div>
                     </div>
-                    <div className="text-xs font-bold text-slate-900">{ent.title}</div>
-                    <div className="flex items-center justify-between mt-2 text-[11px] text-slate-600">
-                      <span>{ent.targetType}</span>
-                      <span className="font-mono font-semibold">
-                        {ent.appointedValue > 0 ? `$${ent.appointedValue.toLocaleString()} FDC` : "Non-Monetary"}
-                      </span>
-                    </div>
-                    <div className="flex items-center space-x-2 mt-2 text-[10px] text-slate-500">
-                      <span className="px-1.5 py-0.5 bg-slate-100 rounded font-mono">{ent.stratum}</span>
-                      <span className="px-1.5 py-0.5 bg-slate-100 rounded font-mono">{ent.level}</span>
-                      <span>{ent.vault}</span>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
@@ -414,6 +442,21 @@ export const SystemLifecycleEngine: React.FC = () => {
                   <span>Execute Formula Placement & Create Entity</span>
                 </button>
               </div>
+            </div>
+          ) : !selectedEntity ? (
+            <div className="bg-white p-8 rounded-lg border border-slate-200 shadow-sm text-center space-y-3">
+              <Building2 className="w-8 h-8 text-slate-400 mx-auto stroke-1" />
+              <h3 className="text-sm font-bold text-slate-800">No Entity Selected</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Select an entity from the registry on the left, or select "Create" above to formulate and register a new institutional structure or power grant.
+              </p>
+              <button
+                onClick={() => setActiveVerb("Create")}
+                className="px-4 py-2 bg-slate-900 text-white rounded text-xs font-semibold cursor-pointer inline-flex items-center space-x-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create New Entity</span>
+              </button>
             </div>
           ) : (
             /* DETAILED INSPECTION & VERB EXECUTION CARD */

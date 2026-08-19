@@ -207,20 +207,20 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
           </div>
         </nav>
 
-        {/* Verification Status Footer */}
+        {/* Utility Engine Metadata Footer */}
         <div className="p-4 bg-slate-950/60 border-t border-slate-800 space-y-1.5">
           <div className="text-[10px] text-slate-400 uppercase tracking-tight font-semibold flex items-center justify-between">
-            <span>Standing Checkpoint</span>
-            <span className="text-[9px] px-1.5 py-0.5 bg-slate-800 text-slate-300 border border-slate-700 rounded font-mono">
-              Level 8 Active
+            <span>Framework Engine</span>
+            <span className="text-[9px] px-1.5 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded font-mono">
+              8-Strata / 5-Levels
             </span>
           </div>
-          <div className="flex items-center text-slate-300 text-xs font-mono">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 mr-2"></span>
-            Node: FC-Alpha Valid
+          <div className="text-[11px] text-slate-400 font-mono flex items-center">
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-500 mr-2"></span>
+            Psychrosphere Engine
           </div>
           <div className="text-[10px] text-slate-500 font-mono">
-            {hasAiKey ? "Coprocessor Online" : "Rule Engine Standalone"}
+            {hasAiKey ? "Assisted Parser Enabled" : "Deterministic Rule Engine"}
           </div>
         </div>
       </aside>
@@ -247,7 +247,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ activeTab, onOpenMobile })
     precedents: { main: "Historical Precedents & Legal Weight Database", node: "4000+ Year Archive" },
   };
 
-  const current = titles[activeTab] || { main: "Fiducia Centrale Engine", node: "Node 882-Alpha" };
+  const current = titles[activeTab] || { main: "Fiducia Centrale Engine", node: "Psychrosphere Engine" };
 
   return (
     <header className="h-14 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 z-30 sticky top-0">
@@ -268,12 +268,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({ activeTab, onOpenMobile })
         </div>
       </div>
 
-      <div className="flex items-center space-x-3 text-xs font-mono">
-        <div className="hidden sm:block px-2.5 py-1 bg-slate-100 rounded text-slate-600 border border-slate-200">
-          NODE: FC-882
-        </div>
-        <div className="px-2.5 py-1 bg-slate-900 text-white rounded font-medium">
-          VERIFIED
+      <div className="flex items-center space-x-2 text-xs font-mono">
+        <div className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded border border-slate-200 font-medium">
+          Fiducia Centrale
         </div>
       </div>
     </header>

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { AuthorityAuditQuery } from "../../types";
-import { SAMPLE_AUDIT_QUERIES } from "../../data/initialLedgerData";
+import { HISTORICAL_AUDIT_PRESETS } from "../../data/initialLedgerData";
 import {
   Scale,
   ShieldAlert,
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 export const AuthorityAuditor: React.FC = () => {
-  const [selectedCase, setSelectedCase] = useState<AuthorityAuditQuery>(SAMPLE_AUDIT_QUERIES[0]);
+  const [selectedCase, setSelectedCase] = useState<AuthorityAuditQuery>(HISTORICAL_AUDIT_PRESETS[0]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [auditResult, setAuditResult] = useState<any>(null);
 
@@ -106,7 +106,7 @@ export const AuthorityAuditor: React.FC = () => {
 
       {/* Preset Case Switcher */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {SAMPLE_AUDIT_QUERIES.map((c) => {
+        {HISTORICAL_AUDIT_PRESETS.map((c) => {
           const isSelected = selectedCase.id === c.id;
           const isDefect = c.actTitle.toLowerCase().includes("freeze") || c.actTitle.toLowerCase().includes("cancellation");
           return (
