@@ -1,0 +1,6 @@
+{
+  "name": "Psychrosphere Authority & Risk Engine",
+  "description": "Comprehensive authority origin mapping, provenance ledger of legal standing, archive classifier, succession structuring, and multi-factor risk assessment engine for Fiducia Centrale.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

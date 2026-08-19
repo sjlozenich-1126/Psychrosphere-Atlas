@@ -1,0 +1,528 @@
+import React, { useState, useRef } from "react";
+import {
+  DocumentIngestionPayload,
+  DocumentEvaluationResult,
+  ProvenanceLedgerEntry,
+} from "../../types";
+import { evaluateAuthorityDocument } from "../../utils/authorityFormula";
+import {
+  Upload,
+  FileText,
+  Sparkles,
+  CheckCircle2,
+  AlertOctagon,
+  Layers,
+  ArrowRight,
+  Shield,
+  FileCheck,
+  RefreshCw,
+  Copy,
+  Check,
+  Building,
+  Scale,
+  DollarSign,
+  Lock,
+} from "lucide-react";
+
+interface DocumentIngestionEngineProps {
+  onCommitLedgerEntry?: (entry: ProvenanceLedgerEntry) => void;
+}
+
+export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = ({
+  onCommitLedgerEntry,
+}) => {
+  const [inputMode, setInputMode] = useState<"manual" | "upload">("manual");
+  const [docTitle, setDocTitle] = useState("Forensic Certificate of Inherent Identity & Majorat Tenure");
+  const [docType, setDocType] = useState("Sovereign Identity / Certified Lineage Instrument");
+  const [issuingBody, setIssuingBody] = useState("Forensic Archival Authority & Imperial Majorat Board");
+  const [claimedPowers, setClaimedPowers] = useState("Root Inherent Standing S01, Fiduciary Succession, Security Level 8 Heir Protection Mandate");
+  const [citedParent, setCitedParent] = useState("Unmodifiable Biological Ground Truth (CLR-AG-2026-009) & Art. IV § 3 cl. 2");
+  const [subjectIdentity, setSubjectIdentity] = useState("Shane Jonathan Lozenich");
+  const [rawText, setRawText] = useState(
+    `CERTIFICATE OF STRATIFIED IDENTITY AND PROVENANCE
+Reference: CLR-AG-2026-009 / NG-25051
+Subject: Shane Jonathan Lozenich
+
+It is hereby certified under Forensic Genomic Stratigraphy and Archival Authority that the Subject's biological bedrock is established across three verifiable temporal horizons:
+1. Horizon 1 (Paleolithic/Mesolithic Kernel ~15,000 BCE): mtDNA U5b (Western European Hunter-Gatherer Core), Blood Type O-Negative. Unmodifiable Inherent Identity (Stratum 01).
+2. Horizon 2 (Bronze Age Metallurgical Firmware ~2,200 BCE): mtDNA H2a2a1 (Unetice) & Y-DNA J2b-L283 (Balkan-Adriatic Expansion Network).
+3. Horizon 3 (Medieval Application Layer ~500 CE): Y-DNA R1b-DF96 / S1809 (North Sea Germanic). Forensic distance match Δ = 0 to House of Green of Greens Norton.
+
+Legal Purpose: Establishes an unalterable bridge between biological provenance (S01) and institutional fiduciary governance (S02/S06). Triggers automated Security Level 8 Heir Protection covenants for all linked credit facilities and assets.`
+  );
+
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [evaluationResult, setEvaluationResult] = useState<DocumentEvaluationResult | null>(null);
+  const [committedEntry, setCommittedEntry] = useState<boolean>(false);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    readFile(file);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    readFile(file);
+  };
+
+  const readFile = (file: File) => {
+    setDocTitle(file.name.replace(/\.[^/.]+$/, ""));
+    setDocType("Uploaded Document / Binary Record");
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result as string;
+      setRawText(content || `File "${file.name}" ingested (${(file.size / 1024).toFixed(1)} KB). Content extracted for analysis.`);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleRunEvaluation = async () => {
+    setIsEvaluating(true);
+    setCommittedEntry(false);
+    try {
+      const payload: DocumentIngestionPayload = {
+        documentTitle: docTitle,
+        documentType: docType,
+        rawText,
+        issuingAuthority: issuingBody,
+        claimedPowers,
+        citedStatuteOrCharter: citedParent,
+        subjectIdentity,
+      };
+
+      const res = await fetch("/api/ai/ingest-document-and-evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setEvaluationResult(data);
+      } else {
+        throw new Error("Evaluation endpoint offline");
+      }
+    } catch (e) {
+      console.warn("Using local mathematical formula evaluator", e);
+      const localResult = evaluateAuthorityDocument({
+        documentTitle: docTitle,
+        documentType: docType,
+        rawText,
+        issuingAuthority: issuingBody,
+        claimedPowers,
+        citedStatuteOrCharter: citedParent,
+        subjectIdentity,
+      });
+      setEvaluationResult(localResult);
+    }
+    setIsEvaluating(false);
+  };
+
+  const handleCommitToLedger = () => {
+    if (!evaluationResult?.autoGeneratedLedgerEntry) return;
+    if (onCommitLedgerEntry) {
+      onCommitLedgerEntry(evaluationResult.autoGeneratedLedgerEntry);
+    }
+    setCommittedEntry(true);
+  };
+
+  const loadSamplePreset = (preset: "birth" | "ssn" | "passport" | "royal" | "accredit" | "freeze") => {
+    if (preset === "birth") {
+      setDocTitle("Certified Vital Statistics Record & Genomic Anchor");
+      setDocType("Birth Certificate / Biological Ground Truth");
+      setIssuingBody("State Registrar & Forensic Laboratory");
+      setClaimedPowers("Inherent Biological Identity S01, Natural Person Standing, Foundation of Universal Rights");
+      setCitedParent("Organic Common Law / Unconditioned Potential (L1 Ground Truth)");
+      setSubjectIdentity("Shane Jonathan Lozenich");
+      setRawText("Vital Record No. 2026-009: Certifies live birth and unalienable biological identity. Biometric anchor verified by genomic microarray. Establishes primary sovereign ground truth.");
+    } else if (preset === "ssn") {
+      setDocTitle("Federal Administrative Account & Identification Certificate");
+      setDocType("Social Security / Tax Account");
+      setIssuingBody("Social Security Administration");
+      setClaimedPowers("Administrative Accounting Utility, Transactional Participation");
+      setCitedParent("Social Security Act of 1935 (42 U.S.C. § 405) [S03 Statutory Parent]");
+      setSubjectIdentity("Shane Jonathan Lozenich");
+      setRawText("Notice of Administrative Account Issuance: Operational utility number assigned for federal benefits and tax accounting. Operates strictly at Stratum 04 API layer without derogating S01 inherent standing.");
+    } else if (preset === "passport") {
+      setDocTitle("Sovereign Diplomatic Travel Mandate & Safe Conduct Letter");
+      setDocType("Passport / Consular Credential");
+      setIssuingBody("Department of State / Sovereign Fiduciary");
+      setClaimedPowers("Extraterritorial Safe Conduct, Sovereign Immunity Protection, Consular Standing");
+      setCitedParent("22 U.S.C. § 211a & Swiss Verein Accord (STAT-01)");
+      setSubjectIdentity("Shane Jonathan Lozenich");
+      setRawText("Official Passport & Travel Mandate: Request in the name of the sovereign authority to permit the citizen/subject named herein to pass freely without let or hindrance, and in case of need to give all lawful aid and protection.");
+    } else if (preset === "royal") {
+      setDocTitle("Royal Charter & Imperial Majorat Trust Deed (1647 / 2026)");
+      setDocType("Royal Charter / Sovereign Seal");
+      setIssuingBody("Imperial Chancellery & House Council");
+      setClaimedPowers("Dynastic Fiduciary Governance, Majorat Asset Inalienability, Security Level 8 Heir Protection");
+      setCitedParent("Imperial House Law & Sovereign Trust Deed");
+      setSubjectIdentity("Shane Jonathan Lozenich");
+      setRawText("Letters Patent & Majorat Charter: Establishes hereditary fiduciary governance and perpetual inalienable family trust. Designates root signing fiduciaries holding 3-of-5 hardware multi-sig keys.");
+    } else if (preset === "accredit") {
+      setDocTitle("University Institutional Accreditation Resolution #88");
+      setDocType("Accreditation / Degree Granting Mandate");
+      setIssuingBody("Regional Academic Accreditation Council");
+      setClaimedPowers("Degree Granting Mandate, Research Foundation Endowment");
+      setCitedParent("Higher Education Enabling Act / Roman Universitas Precedent");
+      setSubjectIdentity("Faculty of Institutional Studies");
+      setRawText("Board Resolution: Grants full institutional accreditation and degree-granting authority under chartered academic governance. Seals with formal corporate crest.");
+    } else if (preset === "freeze") {
+      setDocTitle("Automated Administrative Account Lockout Notice");
+      setDocType("Administrative Action / Portal Order");
+      setIssuingBody("State Revenue Operations Portal");
+      setClaimedPowers("Immediate Administrative Asset Freeze without Notice");
+      setCitedParent("Internal Operational Portal Bulletin 2026-04 (No Statutory Parent)");
+      setSubjectIdentity("Private Subject");
+      setRawText("Automated Notice: All transaction accounts locked under internal administrative guidelines. No formal summons or judicial warrant attached. Ultra vires defect test case.");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center space-x-2">
+            <FileText className="w-4 h-4 text-slate-700" />
+            <h2 className="text-xs font-bold uppercase tracking-widest text-slate-500">
+              Document Ingestion, Classification & Valuation Engine
+            </h2>
+          </div>
+          <p className="text-xs text-slate-600 mt-1">
+            Upload or input any legal charter, vital certificate, statutory order, or credit instrument. The engine reads the text, applies the mathematical placement formula, appoints quantitative value, evaluates power delta, and generates the next procedural step.
+          </p>
+        </div>
+
+        <div className="flex items-center space-x-2">
+          <button
+            onClick={() => setInputMode("manual")}
+            className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
+              inputMode === "manual"
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
+            }`}
+          >
+            Manual Text & Metadata Input
+          </button>
+          <button
+            onClick={() => setInputMode("upload")}
+            className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
+              inputMode === "upload"
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
+            }`}
+          >
+            Upload File
+          </button>
+        </div>
+      </div>
+
+      {/* Preset Quick Loaders */}
+      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm space-y-2">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          Load Precedent Document Templates (Section 7 Additions)
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: "birth", label: "Birth Certificate (S01)", desc: "Biological Ground Truth" },
+            { id: "ssn", label: "Social Security / SSN (S04)", desc: "Statutory Admin Account" },
+            { id: "passport", label: "Passport / Travel (S05)", desc: "Extraterritorial Mandate" },
+            { id: "royal", label: "Royal Charter & Seal (S02)", desc: "Majorat Trust & Tenure" },
+            { id: "accredit", label: "University Accreditation (S04)", desc: "Corporate Charter" },
+            { id: "freeze", label: "Administrative Freeze (Defect)", desc: "Ultra Vires Test Case" },
+          ].map((p) => (
+            <button
+              key={p.id}
+              onClick={() => loadSamplePreset(p.id as any)}
+              className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded text-xs text-slate-800 font-medium transition-colors cursor-pointer text-left"
+            >
+              <span className="font-semibold block">{p.label}</span>
+              <span className="text-[10px] text-slate-500">{p.desc}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Input Column */}
+        <div className="lg:col-span-6 space-y-4">
+          <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-100 pb-3">
+              Document Parameters & Raw Content
+            </h3>
+
+            {inputMode === "upload" ? (
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                onClick={() => fileInputRef.current?.click()}
+                className={`p-8 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors ${
+                  isDragging ? "border-slate-800 bg-slate-50" : "border-slate-300 hover:border-slate-400 bg-slate-50/50"
+                }`}
+              >
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  accept=".pdf,.txt,.doc,.docx,.json,.csv,.xml"
+                />
+                <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                <div className="text-xs font-bold text-slate-800">
+                  Drag and drop legal document, certificate, or deed here
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1">
+                  Supports PDF, DOCX, TXT, JSON, XML (or click to browse)
+                </div>
+              </div>
+            ) : null}
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Document Title</label>
+                <input
+                  type="text"
+                  value={docTitle}
+                  onChange={(e) => setDocTitle(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Document Classification Type</label>
+                  <input
+                    type="text"
+                    value={docType}
+                    onChange={(e) => setDocType(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Subject / Holder of Standing</label>
+                  <input
+                    type="text"
+                    value={subjectIdentity}
+                    onChange={(e) => setSubjectIdentity(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Issuing Body / Sovereign Authority</label>
+                  <input
+                    type="text"
+                    value={issuingBody}
+                    onChange={(e) => setIssuingBody(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Cited Enabling Statute or Organic Charter</label>
+                  <input
+                    type="text"
+                    value={citedParent}
+                    onChange={(e) => setCitedParent(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Claimed Powers, Covenants, or Rights</label>
+                <input
+                  type="text"
+                  value={claimedPowers}
+                  onChange={(e) => setClaimedPowers(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Full Document Text / Provisions</label>
+                <textarea
+                  rows={6}
+                  value={rawText}
+                  onChange={(e) => setRawText(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 font-mono text-[11px] focus:outline-hidden leading-relaxed"
+                />
+              </div>
+
+              <button
+                onClick={handleRunEvaluation}
+                disabled={isEvaluating}
+                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold flex items-center justify-center space-x-2 transition-colors cursor-pointer shadow-sm"
+              >
+                {isEvaluating ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Executing Mathematical Evaluation & Placement Formula...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 text-slate-300" />
+                    <span>Evaluate Document, Appoint Value & Determine Next Step</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Results Column */}
+        <div className="lg:col-span-6 space-y-4">
+          {evaluationResult ? (
+            <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
+                      Formula Evaluation Output
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900 mt-0.5">
+                    {evaluationResult.stratumName} ({evaluationResult.classifiedStratum})
+                  </h3>
+                </div>
+                <span
+                  className={`text-xs font-bold px-3 py-1 rounded font-mono uppercase ${
+                    evaluationResult.decision === "APPROVED" || evaluationResult.decision === "ACCEPTED"
+                      ? "bg-slate-900 text-white"
+                      : evaluationResult.decision === "REVOKED" || evaluationResult.decision === "DENIED"
+                      ? "bg-slate-200 text-slate-900 line-through"
+                      : "bg-slate-100 text-slate-800"
+                  }`}
+                >
+                  {evaluationResult.decision}
+                </span>
+              </div>
+
+              {/* Core Output Metrics */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded">
+                  <span className="text-slate-500 text-[10px] uppercase font-semibold block">Appointed Value</span>
+                  <span className="text-slate-900 font-bold font-mono text-sm mt-0.5 block">
+                    {evaluationResult.appointedCreditValue > 0 ? `$${evaluationResult.appointedCreditValue.toLocaleString()} FDC` : "Non-Monetary"}
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded">
+                  <span className="text-slate-500 text-[10px] uppercase font-semibold block">Power Delta</span>
+                  <span className="text-slate-900 font-bold font-mono text-xs mt-0.5 block truncate">
+                    {evaluationResult.powerDelta}
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded">
+                  <span className="text-slate-500 text-[10px] uppercase font-semibold block">Operational Level</span>
+                  <span className="text-slate-900 font-bold font-mono text-sm mt-0.5 block">
+                    {evaluationResult.classifiedLevel}
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded">
+                  <span className="text-slate-500 text-[10px] uppercase font-semibold block">Target Vault</span>
+                  <span className="text-slate-900 font-semibold text-xs mt-0.5 block truncate">
+                    {evaluationResult.targetVault}
+                  </span>
+                </div>
+              </div>
+
+              {/* Next Prescribed Action Callout */}
+              <div className="p-4 bg-slate-900 text-white rounded-lg space-y-1.5 shadow-sm">
+                <div className="flex items-center space-x-2 text-slate-300 text-xs font-bold uppercase tracking-wider">
+                  <ArrowRight className="w-4 h-4 text-slate-400" />
+                  <span>Next Prescribed Operational Action</span>
+                </div>
+                <p className="text-xs text-slate-200 leading-relaxed font-sans">
+                  {evaluationResult.nextPrescribedAction}
+                </p>
+              </div>
+
+              {/* Mathematical Formula Breakdown */}
+              <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-2 text-xs">
+                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block">
+                  Mathematical Placement & Valuation Formula
+                </span>
+                <div className="font-mono text-[11px] text-slate-800 font-semibold">
+                  {evaluationResult.mathematicalFormulaBreakdown.formulaName}
+                </div>
+                <div className="space-y-1 pt-1">
+                  {evaluationResult.mathematicalFormulaBreakdown.calculationSteps.map((step, idx) => (
+                    <div key={idx} className="text-[11px] text-slate-600 pl-2 border-l-2 border-slate-300">
+                      {step}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Subsequent Filings / Covenants */}
+              <div className="space-y-2 text-xs">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                  Required Subsequent Filings & Covenants
+                </span>
+                <div className="space-y-1.5">
+                  {evaluationResult.requiredSubsequentFilings.map((filing, idx) => (
+                    <div key={idx} className="flex items-center space-x-2 p-2 bg-slate-50 border border-slate-100 rounded">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-slate-600 flex-shrink-0" />
+                      <span className="text-slate-800">{filing}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Commit to Immutable Ledger Button */}
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                <div className="text-[11px] text-slate-500 font-mono">
+                  SHA-256: {evaluationResult.autoGeneratedLedgerEntry?.sha256Hash.slice(0, 16)}...
+                </div>
+                <button
+                  onClick={handleCommitToLedger}
+                  disabled={committedEntry}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded text-xs font-semibold flex items-center space-x-2 transition-colors cursor-pointer shadow-sm"
+                >
+                  {committedEntry ? (
+                    <>
+                      <Check className="w-4 h-4 text-slate-300" />
+                      <span>Committed to S06 Ledger</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-4 h-4 text-slate-300" />
+                      <span>Commit to Immutable S06 Ledger</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm h-full min-h-[400px] flex flex-col items-center justify-center text-center">
+              <FileText className="w-12 h-12 text-slate-300 mb-3" />
+              <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500">
+                Awaiting Document Input
+              </h3>
+              <p className="text-xs text-slate-400 mt-1 max-w-xs">
+                Upload a document or choose a sample template to classify it across the 8 Strata and calculate its appointed value and power delta.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
