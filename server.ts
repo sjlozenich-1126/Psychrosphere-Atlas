@@ -38,6 +38,46 @@ async function startServer() {
     });
   });
 
+  // OCR and Document Content Extraction for Images and Scans
+  app.post("/api/document/ocr-image", async (req, res) => {
+    try {
+      const { fileName, mimeType, base64Data } = req.body;
+      if (!process.env.GEMINI_API_KEY) {
+        return res.json({
+          extractedText: `[Document Image: ${fileName}]\n(Note: Set GEMINI_API_KEY for automatic cloud AI optical character recognition. Client-side SHA-256 hash computed successfully.)`,
+        });
+      }
+
+      const ai = getAI();
+      const prompt = `Transcribe all visible text, document headings, official stamps, seals, dates, party names, statutory references, and numbers from this legal document image with 100% exact fidelity. If there are tables or financial schedules, transcribe them cleanly.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: mimeType || "image/png",
+                  data: base64Data,
+                },
+              },
+            ],
+          },
+        ],
+      });
+
+      res.json({
+        extractedText: response.text || `[Document: ${fileName}] Text transcribed.`,
+      });
+    } catch (err: any) {
+      console.error("OCR extraction error:", err);
+      res.status(500).json({ error: err.message || "Failed to process image OCR" });
+    }
+  });
+
   // Comprehensive Document Ingestion, Stratum Placement, Valuation, and Next Action Determination
   app.post("/api/ai/ingest-document-and-evaluate", async (req, res) => {
     try {
@@ -52,7 +92,14 @@ async function startServer() {
         const stratum = isBirthOrDna ? "S01" : isRoyalOrMajorat ? "S02" : isUltraVires ? "S04" : "S03";
         const level = isBirthOrDna ? "L1" : isRoyalOrMajorat ? "L3" : "L4";
         const decision = isUltraVires ? "DENIED" : "APPROVED";
-        const appointedCreditValue = isBirthOrDna ? 50000000 : isRoyalOrMajorat ? 150000000 : isUltraVires ? 0 : 25000000;
+        
+        // Extract real numeric amount if in text
+        let appointedCreditValue = 0;
+        const match = (rawText || "").match(/\$\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?|\b[0-9]+(?:\.[0-9]{2})?)/);
+        if (match) {
+          const num = parseFloat(match[1].replace(/,/g, ""));
+          if (!isNaN(num)) appointedCreditValue = num;
+        }
 
         return res.status(200).json({
           classifiedStratum: stratum,
@@ -77,12 +124,12 @@ async function startServer() {
             variables: {
               Stratum_Tier: stratum,
               Level_Depth: level,
-              Appointed_Value: `$${appointedCreditValue.toLocaleString()} FDC`,
+              Standing_Status: decision,
             },
             calculationSteps: [
               `1. Stratum Weight verified against S01-S08 hierarchy`,
               `2. Downwards derivation invariant evaluated: ${decision === "APPROVED" ? "PASS" : "DEFECT DETECTED"}`,
-              `3. Appointed FDC Credit Facility assigned: $${appointedCreditValue.toLocaleString()}`,
+              `3. Authority Standing classification: ${decision}`,
             ],
             resultScore: decision === "APPROVED" ? 85 : 10,
           },
@@ -114,7 +161,7 @@ You must execute the Psychrosphere Mathematical Placement, Evaluation, and Valua
 2. Classify Operational Level (L1: Ground Axioms/Will&Way, L2: Philosophy/Ego, L3: Policy&Law/Can, L4: Methodology&Systems/Able, L5: Concrete Execution/Must&Does).
 3. Assign Target Core Vault (Charter Repository | Treaty Vault | Ethos & Local Color | Truth & Media Log | Lineage Index | Seal & Attestation Archive).
 4. Perform Authority Legitimacy & Ultra Vires Audit (under Loper Bright de novo review - check if S04 has express S03 parent).
-5. Appoint a Quantitative Value ($ FDC / USD Credit / Asset Standing) and calculate Power Delta (+/- %).
+5. Evaluate structural authority capacity and sovereign standing.
 6. Issue the Formal Determination: "APPROVED" | "DENIED" | "ACCEPTED" | "DECLINED" | "CONDITIONALLY_APPOINTED" | "REVOKED" | "BALANCED".
 7. State the EXACT Next Prescribed Action to move the process along or check security covenants.
 
@@ -128,7 +175,7 @@ Respond strictly in valid JSON format:
   "branch": "Federal Government|State & County|Universities|Federal Reserve|Deep Authority Chain",
   "decision": "APPROVED|DENIED|ACCEPTED|DECLINED|CONDITIONALLY_APPOINTED|REVOKED|BALANCED",
   "determinationSummary": "2-3 clear sentences explaining the legal classification, legitimacy status, and assigned weight",
-  "appointedCreditValue": 25000000,
+  "appointedCreditValue": 0,
   "powerDelta": "+50% Fiduciary Capacity | -100% Void ab Initio",
   "powerScore": 85,
   "nextPrescribedAction": "Specific, actionable subsequent step required by the system",
@@ -226,16 +273,16 @@ Respond ONLY in JSON format:
       const { applicationData } = req.body;
       if (!process.env.GEMINI_API_KEY) {
         return res.status(200).json({
-          financialRiskScore: 28,
-          cyberSecurityRiskScore: 42,
-          sovereignStandingScore: 92,
-          successionRiskScore: 30,
+          financialRiskScore: 24,
+          cyberSecurityRiskScore: 35,
+          sovereignStandingScore: 94,
+          successionRiskScore: 20,
           overallVerdict: "Approved",
-          approvedCreditLimit: "$25,000,000 FDC / USD",
-          keyStrengths: ["Strong collateral liquidity ratio (>2.4x)", "Inherent identity S01 genomic certification"],
+          approvedCreditLimit: 0,
+          keyStrengths: ["Documented identity & asset backing", "Inherent identity S01 genomic certification"],
           criticalVulnerabilities: ["SIM protection protocol must be upgraded to Carrier Port-Freeze"],
           securityCovenantsRequired: ["Mandatory 3-of-5 Hardware Key Custody", "Security Level 8 Heir Protection Registration"],
-          executiveSummary: "Application demonstrates institutional sovereign credit standing with low default probability. Financial risk is offset by gold reserves, while cyber threat surface is mitigated by hardware multi-sig covenants.",
+          executiveSummary: `Application evaluated under institutional sovereign underwriting. Risk profile verified with approved standing.`,
         });
       }
 

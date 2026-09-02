@@ -241,6 +241,22 @@ export type AuthorityTargetType =
   | "Royal Charter / Sovereign Seal"
   | "Institutional Structure / Agency";
 
+export interface CaseFileAttachment {
+  id: string;
+  name: string;
+  fileSize: number;
+  sha256Hash: string;
+  uploadedAt: string;
+  category: "Primary Instrument" | "Supporting Exhibit" | "Identity Affidavit" | "Statutory Authority" | "Notarial Seal" | "Other";
+  rawTextPreview?: string;
+  notes?: string;
+}
+
+export interface CaseFileMetadataItem {
+  key: string;
+  value: string;
+}
+
 export interface SystemLifecycleEntity {
   id: string;
   title: string;
@@ -252,13 +268,28 @@ export interface SystemLifecycleEntity {
   branch: string;
   vault: CoreVaultType;
   status: "APPROVED" | "DENIED" | "ACCEPTED" | "DECLINED" | "REVOKED" | "BALANCED" | "CONDITIONALLY_APPOINTED";
-  appointedValue: number; // Quantitative valuation (FDC / USD / Credit Limit / Power Units)
+  appointedValue: number; // Quantitative authority standing (Power Units / Metric)
   powerMetric: number;   // 0 - 100 power score
   parentGrant: string;
   effectiveDate: string;
   nextStep: string;
   formulaCalculation: string;
   historyLog: string[];
+
+  // Case File / Dossier Fields
+  caseFileNumber?: string;
+  fond?: string; // e.g. "Fond I: Constitutional & Organic Bedrock"
+  collection?: string; // e.g. "Primary Sovereign Acts"
+  isArchived?: boolean;
+  archivedAt?: string;
+  isLedgerAnchored?: boolean;
+  ledgerBlockId?: string;
+  ledgerAnchoredAt?: string;
+  additionalNotes?: string[];
+  customMetadata?: CaseFileMetadataItem[];
+  attachments?: CaseFileAttachment[];
+  signatories?: string[];
+  sha256Seal?: string;
 }
 
 export interface DocumentIngestionPayload {

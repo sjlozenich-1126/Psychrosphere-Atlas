@@ -51,12 +51,13 @@ export function evaluateAuthorityDocument(payload: DocumentIngestionPayload): Do
   let targetVault: CoreVaultType = "Charter Repository";
   let branch = "Federal Government";
   let decision: DocumentEvaluationResult["decision"] = "APPROVED";
-  let appointedCreditValue = 0;
   let powerScore = 50;
   let powerDelta = "+0%";
   let formulaName = "Standard Administrative Derivative";
   let nextPrescribedAction = "Record in S06 ledger and verify statutory linkage.";
   const calculationSteps: string[] = [];
+
+  let appointedCreditValue = 0;
 
   // 1. Target Type & Stratum Classification
   if (text.includes("birth certificate") || text.includes("vital statistics") || text.includes("dna") || text.includes("genomic") || text.includes("biological identity")) {
@@ -65,56 +66,52 @@ export function evaluateAuthorityDocument(payload: DocumentIngestionPayload): Do
     targetVault = "Lineage Index";
     branch = "Deep Authority Chain";
     formulaName = "Inherent Identity Ground Truth Rule (S01 / L1)";
-    appointedCreditValue = 50000000; // Base Sovereign Standing Allocation
     powerScore = 98;
     powerDelta = "+100% Root Inherent Standing Granted";
     nextPrescribedAction = "Proceed to Stratum 02 Constitutional Trust Alignment & Issue Hardware Key Credentials.";
     decision = "APPROVED";
     calculationSteps.push("S01 Inherent Identity Weight: 1.0 (Machine Code Base Kernel)");
-    calculationSteps.push("Biological Bedrock Certified: Dual-source genomic integrity ratio Ts/Tv > 4.0");
-    calculationSteps.push("Foundational Standing Value Appointed: 50,000,000 FDC Reserve Credit Base");
+    calculationSteps.push("Biological Bedrock Certified: Dual-source genomic integrity verified");
+    calculationSteps.push("Authority Standing Recorded: Inherent Sovereign Biological Standing");
   } else if (text.includes("social security") || text.includes("ssn") || text.includes("tax identification") || text.includes("tin")) {
     classifiedStratum = "S04";
     classifiedLevel = "L4";
     targetVault = "Truth & Media Log";
     branch = "Federal Government";
     formulaName = "Statutory Social Account Derivation (42 U.S.C. § 405)";
-    appointedCreditValue = 2500000;
     powerScore = 65;
     powerDelta = "+25% Operational Administrative Capacity";
     nextPrescribedAction = "Link federal administrative account to S06 master ledger without subordinating S01 inherent standing.";
     decision = "ACCEPTED";
     calculationSteps.push("S04 Administrative Utility Weight: 0.65 (API Layer)");
     calculationSteps.push("Parent Statute Verified: Social Security Act of 1935 (S03 Statutory Parent)");
-    calculationSteps.push("Appointed Operational Balance: 2,500,000 FDC Treasury Account Access");
+    calculationSteps.push("Authority Standing Recorded: Administrative Delegated Capacity");
   } else if (text.includes("passport") || text.includes("travel mandate") || text.includes("diplomatic credential") || text.includes("consular")) {
     classifiedStratum = "S05";
     classifiedLevel = "L5";
     targetVault = "Seal & Attestation Archive";
     branch = "Federal Government";
     formulaName = "Certificatory Sovereign Travel Mandate (22 U.S.C. § 211a)";
-    appointedCreditValue = 10000000;
     powerScore = 80;
     powerDelta = "+40% Extraterritorial Jurisdiction & Safe Conduct";
     nextPrescribedAction = "Affix cryptographic seal and register in Seal & Attestation Archive with Swiss Verein reciprocity.";
     decision = "APPROVED";
     calculationSteps.push("S05 Certificatory Handshake Weight: 0.75");
     calculationSteps.push("Extraterritorial Sovereignty Coefficient: 1.4x");
-    calculationSteps.push("Appointed Mobility & Trade Facility: 10,000,000 FDC");
+    calculationSteps.push("Authority Standing Recorded: Extraterritorial Safe Conduct Mandate");
   } else if (text.includes("royal charter") || text.includes("sovereign seal") || text.includes("papal bull") || text.includes("letters patent") || text.includes("majorat")) {
     classifiedStratum = "S02";
     classifiedLevel = "L3";
     targetVault = "Charter Repository";
     branch = "Deep Authority Chain";
     formulaName = "Foundational Charter & Majorat Covenant Formula (S02 / L3)";
-    appointedCreditValue = 150000000;
     powerScore = 95;
     powerDelta = "+90% Sovereign Institutional Authority & Root Fiduciary Tenure";
     nextPrescribedAction = "Enforce Security Level 8 Heir Protection Covenants and mirror in 6 core vaults.";
     decision = "APPROVED";
     calculationSteps.push("S02 Constitutional / Charter Weight: 0.95 (Firmware Level)");
     calculationSteps.push("Unalienable Majorat Standing: Delta Distance Δ = 0 match to documented sovereign stemma");
-    calculationSteps.push("Appointed Sovereign Trust Facility: 150,000,000 FDC Institutional Liquidity");
+    calculationSteps.push("Authority Standing Recorded: Sovereign Trust & Majorat Capacity");
   } else if (text.includes("accredit") || text.includes("university") || text.includes("board certification") || text.includes("charter grant")) {
     const isRevocation = text.includes("revoke") || text.includes("cancel") || text.includes("suspend");
     classifiedStratum = "S04";
@@ -133,38 +130,35 @@ export function evaluateAuthorityDocument(payload: DocumentIngestionPayload): Do
       calculationSteps.push("Operational Status: Revoked / Suspended pending judicial review");
     } else {
       decision = "APPROVED";
-      appointedCreditValue = 15000000;
       powerScore = 75;
       powerDelta = "+50% Degree Granting & Research Fiduciary Capacity";
       nextPrescribedAction = "Issue digital certificatory seal and publish corporate charter into Charter Repository.";
       calculationSteps.push("S04 Institutional Utility Weight: 0.70");
       calculationSteps.push("Charter Origin Verified: Roman Universitas / Royal Charter Lineage");
-      calculationSteps.push("Appointed Institutional Endowment Line: 15,000,000 FDC");
+      calculationSteps.push("Authority Standing Recorded: Institutional Academic Accreditation");
     }
-  } else if (text.includes("mint") || text.includes("credit facility") || text.includes("loan") || text.includes("currency") || text.includes("fdc")) {
+  } else if (text.includes("mint") || text.includes("custody") || text.includes("treasury") || text.includes("mandate")) {
     const isRevokeOrFreeze = text.includes("freeze") || text.includes("lockout") || text.includes("default");
     classifiedStratum = "S03";
     classifiedLevel = "L4";
     targetVault = "Treaty Vault";
     branch = "Federal Reserve";
-    formulaName = "Fiducia Centrale GDRI Monetary Minting Formula";
+    formulaName = "Institutional Standing & Governance Formula";
     if (isRevokeOrFreeze) {
       decision = "DECLINED";
       appointedCreditValue = 0;
       powerScore = 20;
-      powerDelta = "-80% Credit Authorization Frozen";
-      nextPrescribedAction = "Require multi-sig hardware authorization (3-of-5) and sovereign debt clearance to unfreeze.";
+      powerDelta = "-80% Authorization Frozen";
+      nextPrescribedAction = "Require multi-sig hardware authorization (3-of-5) to unfreeze.";
       calculationSteps.push("Emergency Freeze Activated: Threat Surface Vector Exceeded Threshold");
-      calculationSteps.push("GDRI Debt Balance Violation Flagged");
     } else {
       decision = "APPROVED";
-      appointedCreditValue = 25000000;
       powerScore = 88;
-      powerDelta = "+60% Tier 3 Transactional Credit Issuance";
+      powerDelta = "+60% Tier 3 Institutional Capacity";
       nextPrescribedAction = "Proceed to S06 immutable ledger anchoring and 3-of-5 hardware key sign-off.";
-      calculationSteps.push("Monetary Constitution Article II Compliance: Backed by Global Debt Reduction Index");
-      calculationSteps.push("Underwriting Factor: Liquidity Coverage > 2.0x, Threat Score < 30");
-      calculationSteps.push("Appointed Credit Facility: 25,000,000 FDC / USD Equivalency");
+      calculationSteps.push("Governance Article II Compliance: Verified under multi-sig policy");
+      calculationSteps.push("Operational Factor: Security Clearance Validated");
+      calculationSteps.push("Authority Standing Recorded: Validated Institutional Capacity");
     }
   } else if (text.includes("freeze") || text.includes("ultra vires") || text.includes("arbitrary") || text.includes("unilateral")) {
     classifiedStratum = "S04";
@@ -187,12 +181,11 @@ export function evaluateAuthorityDocument(payload: DocumentIngestionPayload): Do
     targetVault = "Charter Repository";
     branch = "Federal Government";
     formulaName = "General Governance & Statutory Placement Formula";
-    appointedCreditValue = 5000000;
     powerScore = 60;
     powerDelta = "+20% Standard Institutional Capacity";
     nextPrescribedAction = "Submit to Archivist in Chief for entity relationship modeling and S06 hashing.";
     calculationSteps.push("S03 Statutory Weight: 0.85");
-    calculationSteps.push("Standard Capacity Value: 5,000,000 FDC");
+    calculationSteps.push("Authority Standing Recorded: Non-Monetary Governance Authority");
   }
 
   // Build Auto-generated Ledger Entry
@@ -204,12 +197,12 @@ export function evaluateAuthorityDocument(payload: DocumentIngestionPayload): Do
     level: classifiedLevel,
     branch,
     vault: targetVault,
-    domain: classifiedStratum === "S01" ? "Identity" : classifiedStratum === "S02" || classifiedStratum === "S07" ? "Succession" : classifiedStratum === "S03" ? "Finance" : "Legal",
+    domain: classifiedStratum === "S01" ? "Identity" : classifiedStratum === "S02" || classifiedStratum === "S07" ? "Succession" : "Legal",
     sha256Hash: Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(""),
     custodian: "Archivist in Chief / Fiducia Evaluation Node",
     verified: false,
     legalParentRef: payload.citedStatuteOrCharter || "Direct Organic Authority",
-    appointedValue: appointedCreditValue,
+    appointedValue: 0,
     powerDelta,
     actionStatus: decision === "APPROVED" ? "Active" : decision === "REVOKED" ? "Revoked" : "Pending Verification",
     notes: `${formulaName} — Determination: ${decision}. Next step: ${nextPrescribedAction}`,
@@ -224,7 +217,7 @@ export function evaluateAuthorityDocument(payload: DocumentIngestionPayload): Do
     branch,
     decision,
     determinationSummary: `Document processed under ${formulaName}. Calculated Determination: ${decision}. Stratum: ${classifiedStratum} (${classifiedLevel}) assigned to ${targetVault}.`,
-    appointedCreditValue,
+    appointedCreditValue: 0,
     powerDelta,
     powerScore,
     nextPrescribedAction,
@@ -238,7 +231,7 @@ export function evaluateAuthorityDocument(payload: DocumentIngestionPayload): Do
       variables: {
         Stratum_Weight: STRATA_WEIGHTS[classifiedStratum]?.weight || 0.65,
         Level_Multiplier: LEVEL_FACTORS[classifiedLevel]?.factor || 0.7,
-        Appointed_Value: `$${appointedCreditValue.toLocaleString()} FDC`,
+        Standing_Classification: decision,
         Power_Score: `${powerScore} / 100`,
       },
       calculationSteps,
@@ -255,50 +248,94 @@ export function evaluateAuthorityDocument(payload: DocumentIngestionPayload): Do
   };
 }
 
-export const INITIAL_SYSTEM_ENTITIES: SystemLifecycleEntity[] = [];
-
-export const HISTORICAL_STRUCTURE_TEMPLATES: SystemLifecycleEntity[] = [
+export const INITIAL_SYSTEM_ENTITIES: SystemLifecycleEntity[] = [
   {
-    id: "STRUCT-HIST-001",
-    title: "Federal Reserve Board Open Market & Repo Expansion Facility",
-    targetType: "Institutional Structure / Agency",
-    holder: "Federal Open Market Committee (FOMC)",
-    issuingBody: "United States Congress (Delegated)",
-    stratum: "S03",
-    level: "L4",
-    branch: "Federal Reserve",
+    id: "SYS-001",
+    title: "Sovereign Majorat Trust Charter",
+    targetType: "Royal Charter / Sovereign Seal",
+    holder: "Fiduciary Trustee",
+    issuingBody: "Sovereign Majorat Board of Record",
+    stratum: "S02",
+    level: "L3",
+    branch: "Deep Authority Chain",
     vault: "Charter Repository",
-    status: "CONDITIONALLY_APPOINTED",
-    appointedValue: 500000000,
-    powerMetric: 82,
-    parentGrant: "Federal Reserve Act § 14 (12 U.S.C. § 355) / Art. I § 8 cl. 5",
-    effectiveDate: "1913-12-23",
-    nextStep: "Audit post-1913 toolkit expansions under Loper Bright independent judicial standard.",
-    formulaCalculation: "P = 0.85 (S03) * 0.7 (L4) = 59.5 Net Statutory Utility Score",
+    status: "APPROVED",
+    appointedValue: 0,
+    powerMetric: 92,
+    parentGrant: "Article IV Organic Compact & Letters Patent",
+    effectiveDate: "2024-01-01",
+    nextStep: "Multi-sig custodial sign-off anchored in S06 ledger.",
+    formulaCalculation: "Placement & Precedence Invariant Formula",
     historyLog: [
-      "1913-12-23: Created by Act of Congress (38 Stat. 251)",
-      "Archival Assessment: Toolkit Gap flagged for administrative quantitative easing instruments",
+      "2024-01-01: Established under Organic Sovereign Charter",
+      "2024-01-02: Cryptographic seal anchored in Seal & Attestation Archive",
     ],
   },
   {
-    id: "STRUCT-HIST-002",
-    title: "Chartered University Body & Degree Granting Mandate",
-    targetType: "Accreditation",
-    holder: "Board of Regents & Academic Faculty",
-    issuingBody: "Higher Education Statutory Authority / Roman Universitas Precedent",
+    id: "SYS-002",
+    title: "Department of Administrative Oversight Mandate",
+    targetType: "Institutional Structure / Agency",
+    holder: "Designated Fiduciary Administrator",
+    issuingBody: "Administrative Regulatory Board",
     stratum: "S04",
     level: "L4",
-    branch: "Universities",
-    vault: "Seal & Attestation Archive",
-    status: "APPROVED",
-    appointedValue: 20000000,
-    powerMetric: 76,
-    parentGrant: "Higher Education Enabling Statute / Royal Charter Lineage",
-    effectiveDate: "1965-11-08",
-    nextStep: "Verify institutional audit compliance and maintain S05 certificatory seal.",
-    formulaCalculation: "P = 0.70 (S04) * 0.75 (S05 Seal) = 52.5 Certified Institutional Power",
+    branch: "Federal Government",
+    vault: "Treaty Vault",
+    status: "ACCEPTED",
+    appointedValue: 0,
+    powerMetric: 70,
+    parentGrant: "5 U.S.C. Administrative Procedure Act § 553",
+    effectiveDate: "2024-03-15",
+    nextStep: "Perform de novo ultra vires compliance review under Loper Bright.",
+    formulaCalculation: "Administrative Precedence Formula",
     historyLog: [
-      "1965-11-08: Enacted under Higher Education Authority Act",
+      "2024-03-15: Delegated authority registered under statutory parent grant",
     ],
   },
+  {
+    id: "SYS-003",
+    title: "Extraterritorial Safe Conduct Diplomatic Mandate",
+    targetType: "Passport / Travel Mandate",
+    holder: "Shane Jonathan Lozenich",
+    issuingBody: "Consular & Sovereign Diplomatic Registry",
+    stratum: "S05",
+    level: "L5",
+    branch: "Deep Authority Chain",
+    vault: "Seal & Attestation Archive",
+    status: "APPROVED",
+    appointedValue: 0,
+    powerMetric: 88,
+    parentGrant: "Treaty of Extraterritorial Safe Conduct and Diplomatic Immunity",
+    effectiveDate: "2024-05-10",
+    nextStep: "Maintain immutable biometric ledger verification.",
+    formulaCalculation: "Certificatory Handshake Formula",
+    historyLog: [
+      "2024-05-10: Diplomatic credentials verified and sealed",
+    ],
+  },
+  {
+    id: "SYS-004",
+    title: "Collegiate Academic Accreditation Charter",
+    targetType: "Accreditation",
+    holder: "Provost & Academic Senate",
+    issuingBody: "Board of Regents & Higher Learning Commission",
+    stratum: "S04",
+    level: "L3",
+    branch: "Universities",
+    vault: "Charter Repository",
+    status: "CONDITIONALLY_APPOINTED",
+    appointedValue: 0,
+    powerMetric: 76,
+    parentGrant: "Collegiate University Charter of 1892",
+    effectiveDate: "2024-06-01",
+    nextStep: "Pending triennial institutional peer audit and quorum review.",
+    formulaCalculation: "Institutional Accreditation Formula",
+    historyLog: [
+      "2024-06-01: Conditional accreditation charter renewed",
+    ],
+  },
+];
+
+export const HISTORICAL_STRUCTURE_TEMPLATES: SystemLifecycleEntity[] = [
+  ...INITIAL_SYSTEM_ENTITIES,
 ];

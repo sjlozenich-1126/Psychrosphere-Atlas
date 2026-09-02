@@ -5,6 +5,7 @@ import {
   ProvenanceLedgerEntry,
 } from "../../types";
 import { evaluateAuthorityDocument } from "../../utils/authorityFormula";
+import { processLoadedFile, ExtractedDocumentData } from "../../utils/documentReader";
 import {
   Upload,
   FileText,
@@ -20,8 +21,15 @@ import {
   Check,
   Building,
   Scale,
-  DollarSign,
   Lock,
+  Download,
+  Eye,
+  FileCode,
+  Calendar,
+  Hash,
+  Stamp,
+  AlertCircle,
+  FileUp,
 } from "lucide-react";
 
 interface DocumentIngestionEngineProps {
@@ -31,7 +39,7 @@ interface DocumentIngestionEngineProps {
 export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = ({
   onCommitLedgerEntry,
 }) => {
-  const [inputMode, setInputMode] = useState<"manual" | "upload">("manual");
+  const [inputMode, setInputMode] = useState<"upload" | "manual">("upload");
   const [docTitle, setDocTitle] = useState("");
   const [docType, setDocType] = useState("Official Document / Instrument");
   const [issuingBody, setIssuingBody] = useState("");
@@ -40,35 +48,58 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
   const [subjectIdentity, setSubjectIdentity] = useState("");
   const [rawText, setRawText] = useState("");
 
-  const [isEvaluating, setIsEvaluating] = useState(false);
-  const [evaluationResult, setEvaluationResult] = useState<DocumentEvaluationResult | null>(null);
-  const [committedEntry, setCommittedEntry] = useState<boolean>(false);
+  // Real Ingested File State
+  const [uploadedFileDetails, setUploadedFileDetails] = useState<ExtractedDocumentData | null>(null);
+  const [isReadingFile, setIsReadingFile] = useState(false);
+  const [fileReadError, setFileReadError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [evaluationResult, setEvaluationResult] = useState<DocumentEvaluationResult | null>(null);
+  const [committedEntry, setCommittedEntry] = useState<boolean>(false);
+  const [copiedHash, setCopiedHash] = useState(false);
+
+  // File Upload Handlers
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    readFile(file);
+    await parseAndIngestFile(file);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
-    readFile(file);
+    await parseAndIngestFile(file);
   };
 
-  const readFile = (file: File) => {
-    setDocTitle(file.name.replace(/\.[^/.]+$/, ""));
-    setDocType("Uploaded Binary / Document");
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      setRawText(content || `File "${file.name}" uploaded (${(file.size / 1024).toFixed(1)} KB). Content extracted.`);
-    };
-    reader.readAsText(file);
+  const parseAndIngestFile = async (file: File) => {
+    setIsReadingFile(true);
+    setFileReadError(null);
+    setEvaluationResult(null);
+    setCommittedEntry(false);
+
+    try {
+      const extracted = await processLoadedFile(file);
+      setUploadedFileDetails(extracted);
+      setRawText(extracted.rawText);
+
+      // Auto-populate form fields from structured metadata
+      if (extracted.extractedMetadata.title) setDocTitle(extracted.extractedMetadata.title);
+      if (extracted.extractedMetadata.documentType) setDocType(extracted.extractedMetadata.documentType);
+      if (extracted.extractedMetadata.issuingAuthority) setIssuingBody(extracted.extractedMetadata.issuingAuthority);
+      if (extracted.extractedMetadata.subjectIdentity) setSubjectIdentity(extracted.extractedMetadata.subjectIdentity);
+      if (extracted.extractedMetadata.citedStatuteOrCharter) setCitedParent(extracted.extractedMetadata.citedStatuteOrCharter);
+      if (extracted.extractedMetadata.claimedPowers) setClaimedPowers(extracted.extractedMetadata.claimedPowers);
+
+    } catch (err: any) {
+      console.error("Document ingestion error:", err);
+      setFileReadError(err.message || "Failed to parse document content.");
+    } finally {
+      setIsReadingFile(false);
+    }
   };
 
   const handleRunEvaluation = async () => {
@@ -77,7 +108,7 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
     setCommittedEntry(false);
     try {
       const payload: DocumentIngestionPayload = {
-        documentTitle: docTitle || "Ingested Instrument",
+        documentTitle: docTitle || uploadedFileDetails?.fileName || "Ingested Instrument",
         documentType: docType,
         rawText,
         issuingAuthority: issuingBody,
@@ -94,6 +125,10 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
 
       if (res.ok) {
         const data = await res.json();
+        // Attach true file SHA-256 hash if uploaded
+        if (uploadedFileDetails && data.autoGeneratedLedgerEntry) {
+          data.autoGeneratedLedgerEntry.sha256Hash = uploadedFileDetails.sha256Hash;
+        }
         setEvaluationResult(data);
       } else {
         throw new Error("Evaluation endpoint offline");
@@ -101,7 +136,7 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
     } catch (e) {
       console.warn("Using local mathematical formula evaluator", e);
       const localResult = evaluateAuthorityDocument({
-        documentTitle: docTitle || "Ingested Authority Instrument",
+        documentTitle: docTitle || uploadedFileDetails?.fileName || "Ingested Authority Instrument",
         documentType: docType,
         rawText,
         issuingAuthority: issuingBody,
@@ -109,6 +144,10 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
         citedStatuteOrCharter: citedParent,
         subjectIdentity,
       });
+
+      if (uploadedFileDetails && localResult.autoGeneratedLedgerEntry) {
+        localResult.autoGeneratedLedgerEntry.sha256Hash = uploadedFileDetails.sha256Hash;
+      }
       setEvaluationResult(localResult);
     }
     setIsEvaluating(false);
@@ -117,63 +156,66 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
   const handleCommitToLedger = () => {
     if (!evaluationResult?.autoGeneratedLedgerEntry) return;
     if (onCommitLedgerEntry) {
-      onCommitLedgerEntry(evaluationResult.autoGeneratedLedgerEntry);
+      const entryToCommit: ProvenanceLedgerEntry = {
+        ...evaluationResult.autoGeneratedLedgerEntry,
+        sha256Hash: uploadedFileDetails?.sha256Hash || evaluationResult.autoGeneratedLedgerEntry.sha256Hash,
+      };
+      onCommitLedgerEntry(entryToCommit);
     }
     setCommittedEntry(true);
   };
 
-  const loadSamplePreset = (preset: "fed" | "magna" | "apa" | "charter" | "credit" | "clear") => {
-    if (preset === "clear") {
-      setDocTitle("");
-      setDocType("Official Document / Instrument");
-      setIssuingBody("");
-      setClaimedPowers("");
-      setCitedParent("");
-      setSubjectIdentity("");
-      setRawText("");
-      setEvaluationResult(null);
-      setCommittedEntry(false);
-    } else if (preset === "fed") {
-      setDocTitle("Federal Reserve Act 1913 Section 14 Open Market Authority");
-      setDocType("Statutory Authority Grant");
-      setIssuingBody("United States Congress");
-      setClaimedPowers("Open market purchase and sale of commercial paper, gold coin, and government obligations");
-      setCitedParent("U.S. Constitution Art. I § 8 cl. 5 (Coin Money & Regulate Value) [Stratum 02]");
-      setSubjectIdentity("Federal Reserve Banks & Board of Governors");
-      setRawText("12 U.S.C. § 355: Every Federal Reserve bank shall have power to purchase and sell in the open market, at home or abroad, either from or to domestic or foreign banks, firms, corporations, or individuals, cable transfers and bankers' acceptances and bills of exchange.");
-    } else if (preset === "magna") {
-      setDocTitle("Magna Carta 1215 Clause 39 Due Process Grant");
-      setDocType("Foundational Constitutional Charter");
-      setIssuingBody("Imperial Crown of England & Baronage");
-      setClaimedPowers("Immunity from seizure or execution absent lawful judgment of peers and law of the land");
-      setCitedParent("Inherent Natural Standing (Stratum 01)");
-      setSubjectIdentity("All Free Men of the Realm");
-      setRawText("No free man shall be seized or imprisoned, or stripped of his rights or possessions, or outlawed or exiled, or deprived of his standing in any way, nor will we proceed with force against him, except by the lawful judgment of his equals or by the law of the land.");
-    } else if (preset === "apa") {
-      setDocTitle("Administrative Procedure Act § 706 Ultra Vires Standard");
-      setDocType("Statutory Judicial Review Standard");
-      setIssuingBody("United States Congress");
-      setClaimedPowers("Judicial power to hold unlawful and set aside agency action found arbitrary, capricious, or in excess of statutory jurisdiction");
-      setCitedParent("U.S. Constitution Art. III (Judicial Power) [Stratum 02]");
-      setSubjectIdentity("Reviewing Courts & Private Litigants");
-      setRawText("5 U.S.C. § 706: To the extent necessary to decision and when presented, the reviewing court shall decide all relevant questions of law, interpret constitutional and statutory provisions, and hold unlawful and set aside agency action, findings, and conclusions found to be arbitrary, capricious, an abuse of discretion, or in excess of statutory jurisdiction, authority, or limitations.");
-    } else if (preset === "charter") {
-      setDocTitle("Master Sovereign Trust Charter & Majorat Tenure Instrument");
-      setDocType("Constitutional Charter & Majorat Instrument");
-      setIssuingBody("Foundational Trust Council & Chancellery");
-      setClaimedPowers("Fiduciary Governance, Unalienable Asset Protection, Security Level 8 Heir Protocol");
-      setCitedParent("Imperial House Law & Contractual Majorat Precedents");
-      setSubjectIdentity("Designated Lineage Custodian");
-      setRawText("Establishes an unalterable bridge between inherent identity standing (S01) and institutional fiduciary governance (S02). Enacts Level 8 Heir Protection Covenants requiring 3-of-5 hardware key signing quorum for all reserve credit operations.");
-    } else if (preset === "credit") {
-      setDocTitle("Fiducia Centrale Master Reserve Credit Facility");
-      setDocType("Credit & Liquidity Instrument");
-      setIssuingBody("Fiducia Centrale Treasury Board");
-      setClaimedPowers("Tier 3 Reserve Credit Issuance, Global Debt Reduction Index (GDRI) Balance");
-      setCitedParent("Monetary Constitution Articles I-IV");
-      setSubjectIdentity("Institutional Credit Applicant");
-      setRawText("Authorizes credit facility anchored to unencumbered physical reserves and liquidity constraints. Limits issuance strictly to zero-sum GDRI parity to eliminate unbacked expansion.");
-    }
+  const handleExportCertificationJSON = () => {
+    const bundle = {
+      recordType: "PSYCHROSPHERE_EVIDENTIARY_CERTIFICATE_OF_RECORD",
+      generatedAt: new Date().toISOString(),
+      fileDetails: uploadedFileDetails ? {
+        fileName: uploadedFileDetails.fileName,
+        fileSize: uploadedFileDetails.fileSize,
+        fileType: uploadedFileDetails.fileType,
+        sha256Hash: uploadedFileDetails.sha256Hash,
+        pageCount: uploadedFileDetails.pageCount,
+      } : null,
+      documentMetadata: {
+        title: docTitle,
+        type: docType,
+        issuingAuthority: issuingBody,
+        subjectIdentity,
+        citedStatuteOrCharter: citedParent,
+        claimedPowers,
+      },
+      evaluation: evaluationResult,
+      provenanceHash: uploadedFileDetails?.sha256Hash || evaluationResult?.autoGeneratedLedgerEntry?.sha256Hash,
+      custodialNote: "Certified for direct presentation in legal proceedings, administrative dockets, and banking compliance reviews under post-Loper Bright standards.",
+    };
+
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `CERT-RECORD-${(docTitle || "DOC").replace(/[^a-zA-Z0-9]/g, "-").slice(0, 30)}-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleClear = () => {
+    setDocTitle("");
+    setDocType("Official Document / Instrument");
+    setIssuingBody("");
+    setClaimedPowers("");
+    setCitedParent("");
+    setSubjectIdentity("");
+    setRawText("");
+    setUploadedFileDetails(null);
+    setEvaluationResult(null);
+    setCommittedEntry(false);
+    setFileReadError(null);
+  };
+
+  const copyHashToClipboard = (hash: string) => {
+    navigator.clipboard.writeText(hash);
+    setCopiedHash(true);
+    setTimeout(() => setCopiedHash(false), 2000);
   };
 
   return (
@@ -184,81 +226,65 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
           <div className="flex items-center space-x-2">
             <FileText className="w-4 h-4 text-slate-700" />
             <h2 className="text-xs font-bold uppercase tracking-widest text-slate-500">
-              Document Ingestion, Classification & Valuation Engine
+              Live Document Intake, Extraction & Valuation Engine
             </h2>
           </div>
           <p className="text-xs text-slate-600 mt-1">
-            Upload or input any legal charter, vital certificate, statutory order, or credit instrument. The engine reads the text, applies the mathematical placement formula, appoints quantitative value, evaluates power delta, and generates the next procedural step.
+            Load actual documents (PDF, DOCX, TXT, Scanned Images, Charters, Court Orders, Vital Records).
+            Extracts full text, generates cryptographic SHA-256 hashes, classifies across the 8 Strata, and prepares certified audit records.
           </p>
         </div>
 
         <div className="flex items-center space-x-2">
           <button
-            onClick={() => setInputMode("manual")}
-            className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
-              inputMode === "manual"
-                ? "bg-slate-900 text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
-            }`}
-          >
-            Manual Text & Metadata Input
-          </button>
-          <button
             onClick={() => setInputMode("upload")}
-            className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer flex items-center space-x-1.5 ${
               inputMode === "upload"
                 ? "bg-slate-900 text-white"
                 : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
             }`}
           >
-            Upload File
+            <FileUp className="w-3.5 h-3.5" />
+            <span>Load Real File</span>
           </button>
-        </div>
-      </div>
-
-      {/* Preset Quick Loaders */}
-      {/* Archival Precedent Quick Reference */}
-      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Historical Archival & Precedent Documents
-          </span>
           <button
-            onClick={() => loadSamplePreset("clear")}
-            className="text-[11px] text-slate-500 hover:text-slate-900 underline cursor-pointer"
+            onClick={() => setInputMode("manual")}
+            className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer flex items-center space-x-1.5 ${
+              inputMode === "manual"
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
+            }`}
           >
-            Clear Form
+            <FileCode className="w-3.5 h-3.5" />
+            <span>Direct Text Entry</span>
           </button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: "fed", label: "Federal Reserve Act § 14 (1913)", desc: "Statutory Open Market Grant (S03)" },
-            { id: "magna", label: "Magna Carta cl. 39 (1215)", desc: "Due Process & Organic Standing (S01/S02)" },
-            { id: "apa", label: "Administrative Procedure Act § 706", desc: "Ultra Vires Judicial Test (S03/S08)" },
-            { id: "charter", label: "Master Sovereign Trust Charter", desc: "Majorat Trust & Level 8 Heir Protocol (S02)" },
-            { id: "credit", label: "Fiducia Master Reserve Credit", desc: "GDRI Monetary Minting Instrument (S03)" },
-          ].map((p) => (
+          {(docTitle || rawText || uploadedFileDetails) && (
             <button
-              key={p.id}
-              onClick={() => loadSamplePreset(p.id as any)}
-              className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded text-xs text-slate-800 font-medium transition-colors cursor-pointer text-left"
+              onClick={handleClear}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded text-xs font-semibold cursor-pointer"
             >
-              <span className="font-semibold block">{p.label}</span>
-              <span className="text-[10px] text-slate-500">{p.desc}</span>
+              Clear
             </button>
-          ))}
+          )}
         </div>
       </div>
 
+      {/* Main Work Area */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Input Column */}
+        {/* Left Column: Intake & Document Parser */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-100 pb-3">
-              Document Parameters & Raw Content
-            </h3>
+          {/* File Upload Zone */}
+          {inputMode === "upload" && (
+            <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500">
+                  File Upload & Extraction
+                </h3>
+                <span className="text-[10px] text-slate-500 font-mono">
+                  Client-Side PDF & DOCX Parser
+                </span>
+              </div>
 
-            {inputMode === "upload" ? (
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -267,8 +293,10 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`p-8 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors ${
-                  isDragging ? "border-slate-800 bg-slate-50" : "border-slate-300 hover:border-slate-400 bg-slate-50/50"
+                className={`p-8 border-2 border-dashed rounded-lg text-center cursor-pointer transition-all ${
+                  isDragging
+                    ? "border-slate-800 bg-slate-100/70"
+                    : "border-slate-300 hover:border-slate-400 bg-slate-50/60"
                 }`}
               >
                 <input
@@ -276,23 +304,100 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
                   ref={fileInputRef}
                   onChange={handleFileUpload}
                   className="hidden"
-                  accept=".pdf,.txt,.doc,.docx,.json,.csv,.xml"
+                  accept=".pdf,.docx,.doc,.txt,.json,.xml,.csv,.png,.jpg,.jpeg,.webp"
                 />
-                <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <div className="text-xs font-bold text-slate-800">
-                  Drag and drop legal document, certificate, or deed here
-                </div>
-                <div className="text-[11px] text-slate-500 mt-1">
-                  Supports PDF, DOCX, TXT, JSON, XML (or click to browse)
-                </div>
+
+                {isReadingFile ? (
+                  <div className="flex flex-col items-center space-y-2">
+                    <RefreshCw className="w-8 h-8 text-slate-600 animate-spin" />
+                    <div className="text-xs font-bold text-slate-800">Reading & Extracting Document Text...</div>
+                    <div className="text-[11px] text-slate-500 font-mono">Computing SHA-256 Hash & Parsing Tokens</div>
+                  </div>
+                ) : (
+                  <>
+                    <Upload className="w-8 h-8 text-slate-500 mx-auto mb-2" />
+                    <div className="text-xs font-bold text-slate-900">
+                      Click to Select or Drag & Drop Real Document
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">
+                      Supports PDF (with page text extraction), DOCX, TXT, JSON, XML, Images/Scans
+                    </div>
+                  </>
+                )}
               </div>
-            ) : null}
+
+              {fileReadError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded text-xs text-rose-700 flex items-center space-x-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>{fileReadError}</span>
+                </div>
+              )}
+
+              {/* Uploaded File Intelligence Badge */}
+              {uploadedFileDetails && (
+                <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2 truncate">
+                      <FileCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                      <span className="text-xs font-bold text-slate-900 truncate">
+                        {uploadedFileDetails.fileName}
+                      </span>
+                    </div>
+                    <span className="text-[10px] bg-slate-200 text-slate-800 px-2 py-0.5 rounded font-mono font-semibold">
+                      {(uploadedFileDetails.fileSize / 1024).toFixed(1)} KB
+                      {uploadedFileDetails.pageCount ? ` · ${uploadedFileDetails.pageCount} Pages` : ""}
+                    </span>
+                  </div>
+
+                  <div className="text-[11px] font-mono bg-white p-2.5 rounded border border-slate-200 flex items-center justify-between text-slate-600 break-all">
+                    <span>SHA-256: {uploadedFileDetails.sha256Hash}</span>
+                    <button
+                      onClick={() => copyHashToClipboard(uploadedFileDetails.sha256Hash)}
+                      className="ml-2 text-slate-400 hover:text-slate-900 p-1 cursor-pointer flex-shrink-0"
+                      title="Copy SHA-256 Hash"
+                    >
+                      {copiedHash ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+
+                  {/* Detected Legal Features */}
+                  <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
+                    {uploadedFileDetails.extractedMetadata.datesFound && uploadedFileDetails.extractedMetadata.datesFound.length > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 rounded border border-blue-200 font-medium">
+                        <Calendar className="w-3 h-3" />
+                        Dates: {uploadedFileDetails.extractedMetadata.datesFound[0]}
+                      </span>
+                    )}
+                    {uploadedFileDetails.extractedMetadata.caseOrDocketNumbers && uploadedFileDetails.extractedMetadata.caseOrDocketNumbers.length > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-800 rounded border border-amber-200 font-mono font-medium">
+                        <Hash className="w-3 h-3" />
+                        Docket: {uploadedFileDetails.extractedMetadata.caseOrDocketNumbers[0]}
+                      </span>
+                    )}
+                    {uploadedFileDetails.extractedMetadata.hasSealOrNotarization && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded border border-emerald-200 font-medium">
+                        <Stamp className="w-3 h-3" />
+                        Attestation/Seal Detected
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Editable Document Fields & Content */}
+          <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 border-b border-slate-100 pb-3">
+              Document Parameters & Raw Content
+            </h3>
 
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Document Title</label>
                 <input
                   type="text"
+                  placeholder="e.g. Master Sovereign Trust Indenture or County Notice of Assessment"
                   value={docTitle}
                   onChange={(e) => setDocTitle(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
@@ -314,6 +419,7 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
                   <label className="font-semibold text-slate-700 block mb-1">Subject / Holder of Standing</label>
                   <input
                     type="text"
+                    placeholder="e.g. John Doe / Family Trust"
                     value={subjectIdentity}
                     onChange={(e) => setSubjectIdentity(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
@@ -323,9 +429,10 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Issuing Body / Sovereign Authority</label>
+                  <label className="font-semibold text-slate-700 block mb-1">Issuing Body / Court / Sovereign</label>
                   <input
                     type="text"
+                    placeholder="e.g. U.S. District Court / Sovereign Trust Chancellery"
                     value={issuingBody}
                     onChange={(e) => setIssuingBody(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
@@ -333,9 +440,10 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
                 </div>
 
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Cited Enabling Statute or Organic Charter</label>
+                  <label className="font-semibold text-slate-700 block mb-1">Cited Statute / Organic Charter</label>
                   <input
                     type="text"
+                    placeholder="e.g. 5 U.S.C. § 706 / U.S. Const. Art. I § 8"
                     value={citedParent}
                     onChange={(e) => setCitedParent(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
@@ -344,9 +452,10 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Claimed Powers, Covenants, or Rights</label>
+                <label className="font-semibold text-slate-700 block mb-1">Claimed Powers, Rights, or Covenants</label>
                 <input
                   type="text"
+                  placeholder="e.g. Allodial title preservation, due process immunity, reserve credit drawdown"
                   value={claimedPowers}
                   onChange={(e) => setClaimedPowers(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 focus:outline-hidden"
@@ -354,9 +463,15 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Full Document Text / Provisions</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold text-slate-700">Full Extracted Document Text</label>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {rawText.length} characters · {rawText.split(/\s+/).filter(Boolean).length} words
+                  </span>
+                </div>
                 <textarea
-                  rows={6}
+                  rows={8}
+                  placeholder="Paste or view full document text here..."
                   value={rawText}
                   onChange={(e) => setRawText(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 text-slate-900 font-mono text-[11px] focus:outline-hidden leading-relaxed"
@@ -365,8 +480,8 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
 
               <button
                 onClick={handleRunEvaluation}
-                disabled={isEvaluating}
-                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold flex items-center justify-center space-x-2 transition-colors cursor-pointer shadow-sm"
+                disabled={isEvaluating || (!rawText.trim() && !docTitle.trim())}
+                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white rounded text-xs font-semibold flex items-center justify-center space-x-2 transition-colors cursor-pointer shadow-sm"
               >
                 {isEvaluating ? (
                   <>
@@ -384,7 +499,7 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
           </div>
         </div>
 
-        {/* Results Column */}
+        {/* Right Column: Mathematical Formula Output & Certification */}
         <div className="lg:col-span-6 space-y-4">
           {evaluationResult ? (
             <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm space-y-5">
@@ -392,7 +507,7 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
-                      Formula Evaluation Output
+                      Psychrosphere Placement Output
                     </span>
                   </div>
                   <h3 className="text-sm font-bold text-slate-900 mt-0.5">
@@ -404,7 +519,7 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
                     evaluationResult.decision === "APPROVED" || evaluationResult.decision === "ACCEPTED"
                       ? "bg-slate-900 text-white"
                       : evaluationResult.decision === "REVOKED" || evaluationResult.decision === "DENIED"
-                      ? "bg-slate-200 text-slate-900 line-through"
+                      ? "bg-rose-900 text-white"
                       : "bg-slate-100 text-slate-800"
                   }`}
                 >
@@ -415,9 +530,9 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
               {/* Core Output Metrics */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded">
-                  <span className="text-slate-500 text-[10px] uppercase font-semibold block">Appointed Value</span>
+                  <span className="text-slate-500 text-[10px] uppercase font-semibold block">Decision Standing</span>
                   <span className="text-slate-900 font-bold font-mono text-sm mt-0.5 block">
-                    {evaluationResult.appointedCreditValue > 0 ? `$${evaluationResult.appointedCreditValue.toLocaleString()} FDC` : "Non-Monetary"}
+                    {evaluationResult.decision}
                   </span>
                 </div>
 
@@ -486,19 +601,24 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
                 </div>
               </div>
 
-              {/* Commit to Immutable Ledger Button */}
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                <div className="text-[11px] text-slate-500 font-mono">
-                  SHA-256: {evaluationResult.autoGeneratedLedgerEntry?.sha256Hash.slice(0, 16)}...
-                </div>
+              {/* Actions: Commit to Ledger & Export Certificate */}
+              <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <button
+                  onClick={handleExportCertificationJSON}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-slate-600" />
+                  <span>Download Court / Archival Bundle (JSON)</span>
+                </button>
+
                 <button
                   onClick={handleCommitToLedger}
                   disabled={committedEntry}
-                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded text-xs font-semibold flex items-center space-x-2 transition-colors cursor-pointer shadow-sm"
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white rounded text-xs font-semibold flex items-center justify-center space-x-2 transition-colors cursor-pointer shadow-sm"
                 >
                   {committedEntry ? (
                     <>
-                      <Check className="w-4 h-4 text-slate-300" />
+                      <Check className="w-4 h-4 text-emerald-400" />
                       <span>Committed to S06 Ledger</span>
                     </>
                   ) : (
@@ -511,13 +631,13 @@ export const DocumentIngestionEngine: React.FC<DocumentIngestionEngineProps> = (
               </div>
             </div>
           ) : (
-            <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm h-full min-h-[400px] flex flex-col items-center justify-center text-center">
+            <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-sm h-full min-h-[420px] flex flex-col items-center justify-center text-center">
               <FileText className="w-12 h-12 text-slate-300 mb-3" />
               <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500">
                 Awaiting Document Input
               </h3>
               <p className="text-xs text-slate-400 mt-1 max-w-xs">
-                Upload a document or choose a sample template to classify it across the 8 Strata and calculate its appointed value and power delta.
+                Upload any actual legal charter, vital record, statutory decree, or court filing to extract its text, calculate placement, and generate an immutable evidentiary record.
               </p>
             </div>
           )}
