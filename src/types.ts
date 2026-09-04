@@ -97,6 +97,18 @@ export type CoreVaultType =
   | "Lineage Index"
   | "Seal & Attestation Archive";
 
+export interface ArchivalDelegate {
+  id: string;
+  name: string;
+  role: string;
+  office: string;
+  authorizedBy: string; // e.g. "Archivist in Chief"
+  authorizedAt: string;
+  clearanceLevel: "Archivist in Chief" | "Principal Archival Delegate" | "General Archival Officer";
+  allowedFonds: string[]; // ["All"] or specific fond ids
+  signatureHash?: string;
+}
+
 export interface ProvenanceLedgerEntry {
   id: string;
   timestamp: string;
@@ -114,8 +126,19 @@ export interface ProvenanceLedgerEntry {
   legalParentRef?: string;
   appointedValue?: number;
   powerDelta?: string;
-  actionStatus?: 'Active' | 'Revoked' | 'Balanced' | 'Pending Verification' | 'Archived';
+  actionStatus?: 'Active' | 'Revoked' | 'Balanced' | 'Pending Verification' | 'Archived' | 'Pending Approval' | 'Reopened';
   notes: string;
+
+  // Cross-collection dossier linkage & re-opening
+  associatedEntityId?: string;
+  caseFileNumber?: string;
+  fond?: string;
+  collection?: string;
+  attachments?: CaseFileAttachment[];
+  reopenedAt?: string;
+  reopenedBy?: string;
+  reopenReason?: string;
+  isProvisional?: boolean;
 }
 
 export interface CreditApplication {
@@ -257,6 +280,19 @@ export interface CaseFileMetadataItem {
   value: string;
 }
 
+export type EntityStatus =
+  | "APPROVED"
+  | "DENIED"
+  | "ACCEPTED"
+  | "DECLINED"
+  | "REVOKED"
+  | "BALANCED"
+  | "CONDITIONALLY_APPOINTED"
+  | "PENDING_APPROVAL"
+  | "UNDER_REVIEW"
+  | "PROVISIONAL_DRAFT"
+  | "REOPENED";
+
 export interface SystemLifecycleEntity {
   id: string;
   title: string;
@@ -265,9 +301,9 @@ export interface SystemLifecycleEntity {
   issuingBody: string;
   stratum: string; // S01-S08
   level: string;   // L1-L5
-  branch: string;
+  branch?: string;
   vault: CoreVaultType;
-  status: "APPROVED" | "DENIED" | "ACCEPTED" | "DECLINED" | "REVOKED" | "BALANCED" | "CONDITIONALLY_APPOINTED";
+  status: EntityStatus;
   appointedValue: number; // Quantitative authority standing (Power Units / Metric)
   powerMetric: number;   // 0 - 100 power score
   parentGrant: string;
@@ -285,11 +321,24 @@ export interface SystemLifecycleEntity {
   isLedgerAnchored?: boolean;
   ledgerBlockId?: string;
   ledgerAnchoredAt?: string;
+  ledgerBlockHash?: string;
+  ledgerBlockTimestamp?: string;
   additionalNotes?: string[];
   customMetadata?: CaseFileMetadataItem[];
   attachments?: CaseFileAttachment[];
   signatories?: string[];
   sha256Seal?: string;
+
+  // Provisional & Reopening state
+  isProvisional?: boolean;
+  provisionalSavedAt?: string;
+  provisionalReviewNotes?: string;
+  provisionalRequiredSigners?: string;
+  archiveFond?: string;
+  archiveCollection?: string;
+  reopenedAt?: string;
+  reopenedBy?: string;
+  reopenReason?: string;
 }
 
 export interface DocumentIngestionPayload {

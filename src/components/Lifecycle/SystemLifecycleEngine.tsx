@@ -53,15 +53,41 @@ import {
 interface SystemLifecycleEngineProps {
   onCommitLedgerEntry?: (entry: ProvenanceLedgerEntry) => void;
   onNavigateTab?: (tab: string) => void;
+  entities?: SystemLifecycleEntity[];
+  onUpdateEntity?: (updated: SystemLifecycleEntity) => void;
+  onAddEntity?: (newEntity: SystemLifecycleEntity) => void;
+  activeDelegateRole?: string;
 }
 
 export const SystemLifecycleEngine: React.FC<SystemLifecycleEngineProps> = ({
   onCommitLedgerEntry,
   onNavigateTab,
+  entities: externalEntities,
+  onUpdateEntity,
+  onAddEntity,
+  activeDelegateRole = "Archivist in Chief",
 }) => {
-  const [entities, setEntities] = useState<SystemLifecycleEntity[]>(INITIAL_SYSTEM_ENTITIES);
+  const [localEntities, setLocalEntities] = useState<SystemLifecycleEntity[]>(INITIAL_SYSTEM_ENTITIES);
+  const entities = externalEntities || localEntities;
+
+  const handleAddNewEntity = (newEntity: SystemLifecycleEntity) => {
+    if (onAddEntity) {
+      onAddEntity(newEntity);
+    } else {
+      setLocalEntities((prev) => [newEntity, ...prev]);
+    }
+  };
+
+  const handleUpdateSingleEntity = (updated: SystemLifecycleEntity) => {
+    if (onUpdateEntity) {
+      onUpdateEntity(updated);
+    } else {
+      setLocalEntities((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+    }
+  };
+
   const [selectedEntity, setSelectedEntity] = useState<SystemLifecycleEntity | null>(
-    INITIAL_SYSTEM_ENTITIES[0] || null
+    entities[0] || null
   );
   const [activeVerb, setActiveVerb] = useState<SystemActionVerb>("Classify");
   const [searchTerm, setSearchTerm] = useState("");
@@ -167,7 +193,10 @@ export const SystemLifecycleEngine: React.FC<SystemLifecycleEngineProps> = ({
   ];
 
   const updateEntityInList = (updated: SystemLifecycleEntity) => {
-    setEntities((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+    if (onUpdateEntity) {
+      onUpdateEntity(updated);
+    }
+    setLocalEntities((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
     setSelectedEntity(updated);
     setLatestEvaluatedEntity(updated);
     if (activeCaseFileEntity && activeCaseFileEntity.id === updated.id) {
@@ -328,7 +357,7 @@ export const SystemLifecycleEngine: React.FC<SystemLifecycleEngineProps> = ({
         ],
       };
 
-      setEntities((prev) => [newEntity, ...prev]);
+      handleAddNewEntity(newEntity);
       setSelectedEntity(newEntity);
       setExecutionFeedback({
         verb: "Document Ingestion",
@@ -535,7 +564,7 @@ export const SystemLifecycleEngine: React.FC<SystemLifecycleEngineProps> = ({
         ],
       };
 
-      setEntities((prev) => [newEnt, ...prev]);
+      handleAddNewEntity(newEnt);
       setSelectedEntity(newEnt);
     }
 
@@ -629,7 +658,11 @@ export const SystemLifecycleEngine: React.FC<SystemLifecycleEngineProps> = ({
         ],
       };
 
-      setEntities([newEntity, ...entities]);
+      if (onAddEntity) {
+        onAddEntity(newEntity);
+      } else {
+        setLocalEntities([newEntity, ...entities]);
+      }
       setSelectedEntity(newEntity);
       setLatestEvaluatedEntity(newEntity);
       setFormTitle("");
@@ -861,12 +894,18 @@ export const SystemLifecycleEngine: React.FC<SystemLifecycleEngineProps> = ({
   const handleDeleteSelectedEntity = () => {
     if (!selectedEntity) return;
     const remaining = entities.filter((e) => e.id !== selectedEntity.id);
-    setEntities(remaining);
+    if (!externalEntities) {
+      setLocalEntities(remaining);
+    } else if (onUpdateEntity) {
+      onUpdateEntity({ ...selectedEntity, status: "REVOKED", nextStep: "Revoked and archived" });
+    }
     setSelectedEntity(remaining[0] || null);
   };
 
   const handleResetInitialEntities = () => {
-    setEntities(INITIAL_SYSTEM_ENTITIES);
+    if (!externalEntities) {
+      setLocalEntities(INITIAL_SYSTEM_ENTITIES);
+    }
     setSelectedEntity(INITIAL_SYSTEM_ENTITIES[0] || null);
     setExecutionFeedback({
       verb: "Reset Registry",
@@ -2299,6 +2338,7 @@ export const SystemLifecycleEngine: React.FC<SystemLifecycleEngineProps> = ({
       {isCaseFileOpen && activeCaseFileEntity && (
         <CaseFileDossier
           entity={activeCaseFileEntity}
+          activeDelegateRole={activeDelegateRole}
           onUpdateEntity={(updated) => {
             updateEntityInList(updated);
             setActiveCaseFileEntity(updated);

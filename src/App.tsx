@@ -15,12 +15,16 @@ import { SuccessionPlanner } from "./components/Succession/SuccessionPlanner";
 import { CryptoMintWorkflow } from "./components/Minting/CryptoMintWorkflow";
 import { SchemaVisualizer } from "./components/Schema/SchemaVisualizer";
 import { PrecedentsLibrary } from "./components/Precedents/PrecedentsLibrary";
-import { INITIAL_LEDGER_ENTRIES } from "./data/initialLedgerData";
-import { ProvenanceLedgerEntry } from "./types";
+import { INITIAL_LEDGER_ENTRIES, INITIAL_ARCHIVAL_DELEGATES } from "./data/initialLedgerData";
+import { INITIAL_SYSTEM_ENTITIES } from "./utils/authorityFormula";
+import { ProvenanceLedgerEntry, SystemLifecycleEntity, ArchivalDelegate } from "./types";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("lifecycle");
   const [ledgerEntries, setLedgerEntries] = useState<ProvenanceLedgerEntry[]>(INITIAL_LEDGER_ENTRIES);
+  const [entities, setEntities] = useState<SystemLifecycleEntity[]>(INITIAL_SYSTEM_ENTITIES);
+  const [delegates, setDelegates] = useState<ArchivalDelegate[]>(INITIAL_ARCHIVAL_DELEGATES);
+  const [activeDelegateRole, setActiveDelegateRole] = useState<string>("Archivist in Chief");
   const [hasAiKey, setHasAiKey] = useState<boolean>(false);
   const [isOpenMobile, setIsOpenMobile] = useState<boolean>(false);
 
@@ -40,6 +44,22 @@ export default function App() {
 
   const handleAddLedgerEntry = (newEntry: ProvenanceLedgerEntry) => {
     setLedgerEntries((prev) => [newEntry, ...prev]);
+  };
+
+  const handleUpdateLedgerEntry = (updated: ProvenanceLedgerEntry) => {
+    setLedgerEntries((prev) => prev.map((entry) => (entry.id === updated.id ? updated : entry)));
+  };
+
+  const handleUpdateEntity = (updated: SystemLifecycleEntity) => {
+    setEntities((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+  };
+
+  const handleAddEntity = (newEntity: SystemLifecycleEntity) => {
+    setEntities((prev) => [newEntity, ...prev]);
+  };
+
+  const handleAddDelegate = (newDelegate: ArchivalDelegate) => {
+    setDelegates((prev) => [...prev, newDelegate]);
   };
 
   return (
@@ -62,6 +82,10 @@ export default function App() {
         <main className="flex-1 overflow-y-auto bg-slate-50/70 p-4 sm:p-6 lg:p-8">
           {activeTab === "lifecycle" && (
             <SystemLifecycleEngine
+              entities={entities}
+              onUpdateEntity={handleUpdateEntity}
+              onAddEntity={handleAddEntity}
+              activeDelegateRole={activeDelegateRole}
               onCommitLedgerEntry={handleAddLedgerEntry}
               onNavigateTab={(tab) => setActiveTab(tab as ActiveTab)}
             />
@@ -72,7 +96,18 @@ export default function App() {
           {activeTab === "atlas" && <SpatialAtlas />}
           {activeTab === "credit" && <FiduciaRiskEngine onCommitToLedger={handleAddLedgerEntry} />}
           {activeTab === "ledger" && (
-            <ArchiveProvenanceLedger entries={ledgerEntries} onAddEntry={handleAddLedgerEntry} />
+            <ArchiveProvenanceLedger
+              entries={ledgerEntries}
+              onAddEntry={handleAddLedgerEntry}
+              onUpdateEntry={handleUpdateLedgerEntry}
+              entities={entities}
+              onUpdateEntity={handleUpdateEntity}
+              onAddEntity={handleAddEntity}
+              activeDelegateRole={activeDelegateRole}
+              onSelectDelegateRole={setActiveDelegateRole}
+              delegates={delegates}
+              onAddDelegate={handleAddDelegate}
+            />
           )}
           {activeTab === "audit" && <AuthorityAuditor />}
           {activeTab === "succession" && <SuccessionPlanner />}
